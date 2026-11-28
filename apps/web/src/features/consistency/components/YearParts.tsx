@@ -1,12 +1,12 @@
 import { useMemo, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Trophy, type LucideIcon } from 'lucide-react';
-import { BEST_EFFORTS, workoutTitle, type YearReview, type YearWorkoutRef } from '@cadence/shared';
+import { BEST_EFFORTS, workoutTitle, type YearReview, type YearSport, type YearWorkoutRef } from '@cadence/shared';
 import { ChartCard } from '@/components/charts/ChartCard';
 import { EChart } from '@/components/charts/EChart';
 import { axisTooltip, barSeries, categoryAxis, grid, tooltipHtml, valueAxis } from '@/components/charts/options';
 import { useChartTheme } from '@/components/charts/theme';
-import { Badge, Card, Delta } from '@/components/ui';
+import { Badge, Card, Delta, cn } from '@/components/ui';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SportBadge, SportIcon, sportColorVar } from '@/lib/sports';
@@ -36,30 +36,43 @@ export function effortLabel(sport: string, effort: string, lang: 'en' | 'de'): s
   return BEST_EFFORTS[sport]?.find((e) => e.key === effort)?.label[lang] ?? effort;
 }
 
-/** Big headline section: the year and its five key numbers with the change vs. the previous year. */
-export function YearHero({ r, children }: { r: YearReview; children?: ReactNode }) {
-  const { t } = useI18n();
-  const fmt = useFormat();
-  const p = r.previous;
-  const comparable = !!p && !prevPartial(r);
-  const dist = fmt.distanceParts(r.totals.distanceM, 0);
-  const elev = fmt.elevationParts(r.totals.elevationM);
-  const tiles: { label: string; value: string; unit?: string; cur: number; prev: number | null }[] = [
-    { label: t('consistency.year.activities'), value: fmt.int(r.totals.activities), cur: r.totals.activities, prev: p?.activities ?? null },
-    { label: t('consistency.year.activeDays'), value: fmt.int(r.totals.activeDays), cur: r.totals.activeDays, prev: p?.activeDays ?? null },
-    { label: t('consistency.year.hours'), value: fmt.int(r.totals.durationS / 3600), unit: 'h', cur: r.totals.durationS, prev: p?.durationS ?? null },
-    { label: t('common.distance'), value: dist.value, unit: dist.unit, cur: r.totals.distanceM, prev: p?.distanceM ?? null },
-    { label: t('common.elevation'), value: elev.value, unit: elev.unit, cur: r.totals.elevationM, prev: p?.elevationM ?? null },
-  ];
+/** One key number of a review hero. */
+export interface HeroTile {
+  label: string;
+  value: string;
+  unit?: string;
+  /** The change against the comparison (e.g. a PctDelta); its line is kept while the comparison applies. */
+  delta?: ReactNode;
+  /** A line below the change (e.g. the average). */
+  hint?: ReactNode;
+}
+
+/** The accent headline of a review: kicker, title, one line, the key numbers and a note. */
+export function ReviewHero({
+  kicker,
+  title,
+  subtitle,
+  tiles,
+  note,
+  compact,
+  children,
+}: {
+  kicker: string;
+  title: string;
+  subtitle: string;
+  tiles: HeroTile[];
+  note?: ReactNode;
+  /** A smaller title (a long one such as a month's name). */
+  compact?: boolean;
+  children?: ReactNode;
+}) {
   return (
     <section className="overflow-hidden rounded-card border border-border bg-accent-soft p-5 shadow-card sm:p-8">
       <div className="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <div className="text-sm font-semibold uppercase tracking-wider text-accent-fg">{t('consistency.year.kicker')}</div>
-          <div className="text-6xl font-bold tracking-tight text-fg sm:text-7xl">{r.year}</div>
-          <p className="mt-1 text-sm text-fg-2">
-            {r.complete ? t('consistency.year.complete') : t('consistency.year.soFar', { date: fmt.day(r.asOf, 'day') })}
-          </p>
+        <div className="min-w-0">
+          <div className="text-sm font-semibold uppercase tracking-wider text-accent-fg">{kicker}</div>
+          <div className={cn('font-bold tracking-tight text-fg', compact ? 'text-4xl sm:text-5xl' : 'text-6xl sm:text-7xl')}>{title}</div>
+          <p className="mt-1 text-sm text-fg-2">{subtitle}</p>
         </div>
         {children}
       </div>
@@ -71,35 +84,59 @@ export function YearHero({ r, children }: { r: YearReview; children?: ReactNode 
               <span className="text-3xl font-semibold tracking-tight text-fg sm:text-4xl">{x.value}</span>
               {x.unit && <span className="text-sm font-medium text-fg-3">{x.unit}</span>}
             </div>
-            {comparable && (
-              <div className="mt-1 text-xs">
-                <PctDelta cur={x.cur} prev={x.prev} />
-              </div>
-            )}
+            {x.delta !== undefined && <div className="mt-1 text-xs">{x.delta}</div>}
+            {x.hint && <div className="mt-0.5 text-xs text-fg-3">{x.hint}</div>}
           </div>
         ))}
       </div>
-      {p && (
-        <p className="mt-5 text-xs text-fg-3">
-          {!comparable
-            ? t('consistency.year.prevPartial', { year: r.year - 1, date: fmt.day(r.firstDay!, 'day') })
-            : r.complete
-              ? t('consistency.year.vsPrev', { year: r.year - 1 })
-              : t('consistency.year.vsPrevToDate', { year: r.year - 1, date: fmt.day(r.asOf, 'dayShort') })}
-        </p>
-      )}
+      {note && <p className="mt-5 text-xs text-fg-3">{note}</p>}
     </section>
   );
 }
 
+/** Big headline section: the year and its five key numbers with the change vs. the previous year. */
+export function YearHero({ r, children }: { r: YearReview; children?: ReactNode }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const p = r.previous;
+  const comparable = !!p && !prevPartial(r);
+  const dist = fmt.distanceParts(r.totals.distanceM, 0);
+  const elev = fmt.elevationParts(r.totals.elevationM);
+  const tiles: (HeroTile & { cur: number; prev: number | null })[] = [
+    { label: t('consistency.year.activities'), value: fmt.int(r.totals.activities), cur: r.totals.activities, prev: p?.activities ?? null },
+    { label: t('consistency.year.activeDays'), value: fmt.int(r.totals.activeDays), cur: r.totals.activeDays, prev: p?.activeDays ?? null },
+    { label: t('consistency.year.hours'), value: fmt.int(r.totals.durationS / 3600), unit: 'h', cur: r.totals.durationS, prev: p?.durationS ?? null },
+    { label: t('common.distance'), value: dist.value, unit: dist.unit, cur: r.totals.distanceM, prev: p?.distanceM ?? null },
+    { label: t('common.elevation'), value: elev.value, unit: elev.unit, cur: r.totals.elevationM, prev: p?.elevationM ?? null },
+  ];
+  return (
+    <ReviewHero
+      kicker={t('consistency.year.kicker')}
+      title={String(r.year)}
+      subtitle={r.complete ? t('consistency.year.complete') : t('consistency.year.soFar', { date: fmt.day(r.asOf, 'day') })}
+      tiles={tiles.map((x) => ({ ...x, delta: comparable ? <PctDelta cur={x.cur} prev={x.prev} /> : undefined }))}
+      note={
+        p &&
+        (!comparable
+          ? t('consistency.year.prevPartial', { year: r.year - 1, date: fmt.day(r.firstDay!, 'day') })
+          : r.complete
+            ? t('consistency.year.vsPrev', { year: r.year - 1 })
+            : t('consistency.year.vsPrevToDate', { year: r.year - 1, date: fmt.day(r.asOf, 'dayShort') }))
+      }
+    >
+      {children}
+    </ReviewHero>
+  );
+}
+
 /** Ranked bars of hours per sport (values printed, so the bars need no tooltip). */
-export function SportBars({ r }: { r: YearReview }) {
+export function SportBars({ sports }: { sports: YearSport[] }) {
   const fmt = useFormat();
   const { t } = useI18n();
-  const max = Math.max(1, ...r.bySport.map((s) => s.durationS));
+  const max = Math.max(1, ...sports.map((s) => s.durationS));
   return (
     <ul className="space-y-3">
-      {r.bySport.map((s) => (
+      {sports.map((s) => (
         <li key={s.sport} className="min-w-0">
           <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
             <SportBadge sport={s.sport} />

@@ -10,7 +10,9 @@ import type {
   GoalCheckResult,
   GoalInput,
   GoalsResponse,
+  PeriodReview,
   PunchcardResponse,
+  ReviewPeriod,
   SportCount,
   StreakSummary,
   TrophiesResponse,
@@ -52,6 +54,15 @@ export function useTrophies() {
 
 export function useYearReview(year: number | null) {
   return useApi<YearReview>(['consistency', 'year', year], year ? `/consistency/year/${year}` : '/consistency/year', {
+    today: todayKey(),
+  });
+}
+
+/** A week or month in review (`key` null: the latest finished one); without a period nothing is fetched. */
+export function usePeriodReview(period: ReviewPeriod | null, key: string | null) {
+  return useApi<PeriodReview>(['consistency', 'review', period, key], period ? '/consistency/review' : null, {
+    period: period ?? undefined,
+    key: key ?? undefined,
     today: todayKey(),
   });
 }
