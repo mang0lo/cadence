@@ -4,6 +4,7 @@ import type { DailyMetric, HealthMeta, HealthOverview, HealthSettings, HealthSna
 import { badRequest } from '../../lib/http';
 import { buildMeta, buildOverview, buildSnapshot, dailyMulti } from './overview';
 import { registerBodyRoutes } from './body-routes';
+import { registerContextRoutes } from './context-routes';
 import { registerEcgRoutes } from './ecg-routes';
 import { registerHeartRoutes } from './heart-routes';
 import { registerMetricRoutes } from './metric-routes';
@@ -48,5 +49,6 @@ export default async function healthRoutes(app: FastifyInstance) {
   registerBodyRoutes(app);
   registerMetricRoutes(app);
   registerEcgRoutes(app);
+  registerContextRoutes(app);
   registerReadinessRoutes(app);
 }

@@ -43,6 +43,14 @@ const feature: FeatureModule = {
   widgets: [
     { id: 'explorer', order: 90, component: () => import('./widgets').then((m) => m.ExplorerWidget) },
   ],
+  activityCards: [
+    {
+      id: 'maps',
+      order: 10,
+      component: () => import('./widgets').then((m) => m.WorkoutMapsCard),
+      available: (w) => w.hasRoute,
+    },
+  ],
   whatsNew: lazy(() => import('./components/WhatsNewMaps')),
 };
 

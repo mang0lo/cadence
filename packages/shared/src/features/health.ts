@@ -20,6 +20,7 @@
  *   GET  /metric/samples?type=&from=&to=&limit=&offset=&order=   Page<MetricSample>
  *   GET  /ecg                       EcgSummary[]
  *   GET  /ecg/:id                   EcgDetail
+ *   GET  /context?workoutId=        HealthContext
  *   GET  /readiness?day=&days=      ReadinessResponse
  */
 import type { RecordTypeInfo } from '../core';
@@ -529,6 +530,97 @@ export interface EcgDetail extends EcgSummary {
   samples: number[];
   /** R-peak sample indices. */
   rPeaks: number[];
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Activity context – readiness, sleep and recovery around one workout (apps/server/src/features/health/context.ts)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** HRV or resting heart rate of a morning against the personal normal range of the days before it. */
+export interface HealthContextValue {
+  /** daily_metrics key: Apple's or the watch's own metric (Settings → My watch, like HealthMeta.metrics). */
+  metric: string;
+  /** Local day the value belongs to. */
+  day: string;
+  /** HRV: daily mean SDNN in ms (COROS: its overnight HRV) · resting heart rate: bpm. */
+  value: number;
+  /**
+   * Normal range: mean ± 1 SD of the daily values of the 60 days before (HRV on the ln scale, converted back to ms);
+   * null with fewer than 14 of them.
+   */
+  range: ReadinessRange | null;
+  /** Deviation from the baseline mean in baseline SDs (+ = higher than usual); null without a range. */
+  z: number | null;
+  /**
+   * 'low' / 'high': `value` below `range.low` / above `range.high`, judged on the rounded numbers returned (so |z| is
+   * about 1 or more) · 'within': inside the range or on its edge · null: no range yet.
+   */
+  status: 'low' | 'high' | 'within' | null;
+}
+
+/** The morning before a workout or the one after it. */
+export interface HealthContextMorning {
+  /** Local day of the morning. */
+  day: string;
+  /** The data does not reach this day yet (e.g. the morning after a workout of today): everything else is empty. */
+  pending: boolean;
+  /** Readiness of the day (the readiness page has its signals); null without a score. */
+  readiness: { score: number; band: ReadinessBand } | null;
+  /** The main night that ended this morning, with its sleep score; null when none was recorded. */
+  night: SleepNight | null;
+  hrv: HealthContextValue | null;
+  restingHr: HealthContextValue | null;
+}
+
+/** Apple Watch's cardio recovery: how far the heart rate dropped in the first minute after the workout. */
+export interface HealthContextRecovery {
+  /** Drop in bpm (higher = faster recovery). */
+  value: number;
+  /** Start of the measurement (unix seconds). */
+  ts: number;
+  /** Mean of the recoveries measured in the 60 days before the workout; null with fewer than 3 of them. */
+  usual: number | null;
+  /** Recoveries in that window. */
+  usualCount: number;
+}
+
+/**
+ * Codes of the one-line interpretation, before first: the readiness band the workout started on (without a score: a
+ * night at least an hour short of the sleep goal), then the next morning's HRV and resting heart rate against their
+ * normal range (without them: a short night after the workout).
+ */
+export const HEALTH_CONTEXT_NOTES = [
+  'before.ready',
+  'before.normal',
+  'before.easy',
+  'before.recover',
+  'before.shortNight',
+  'after.strained',
+  'after.hrvLow',
+  'after.restingHrHigh',
+  'after.baseline',
+  'after.hrvBaseline',
+  'after.restingHrBaseline',
+  'after.shortNight',
+] as const;
+export type HealthContextNote = (typeof HEALTH_CONTEXT_NOTES)[number];
+
+export interface HealthContext {
+  workoutId: number;
+  /**
+   * The morning of the workout's local day: its readiness, the night that ended it, HRV and resting heart rate. For
+   * a workout in the small hours before that day's night began, the morning of the day before.
+   */
+  before: HealthContextMorning;
+  /** The morning after: the night after the workout and the next day's readiness, HRV and resting heart rate. */
+  after: HealthContextMorning;
+  /** Apple's one-minute heart rate recovery recorded right after the workout (within 15 minutes); null without one. */
+  recovery: HealthContextRecovery | null;
+  /** The sleep goal (seconds) the nights are compared with. */
+  sleepGoalS: number;
+  notes: HealthContextNote[];
+  /** False without a night or a readiness score on either side: the activity page shows no card then. */
+  available: boolean;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
