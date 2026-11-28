@@ -466,11 +466,18 @@ export const messages: Dictionary = {
         week: 'Changes compared with the same days of the week before',
         month: 'Changes compared with the same days of the month before',
       },
-      average: { week: 'Ø 4 weeks: {value}', month: 'Ø 3 months: {value}' },
+      // the mean of the earlier periods the data covers (up to 4 weeks / 3 months)
+      average: {
+        week: { one: 'Ø {count} week: {value}', other: 'Ø {count} weeks: {value}' },
+        month: { one: 'Ø {count} month: {value}', other: 'Ø {count} months: {value}' },
+      },
       compareTitle: 'Compared with before',
       colPrev: { week: 'Week before', month: 'Month before' },
       colCur: { week: 'This week', month: 'This month' },
-      colAvg: { week: 'Ø 4 weeks', month: 'Ø 3 months' },
+      colAvg: {
+        week: { one: 'Ø {count} week', other: 'Ø {count} weeks' },
+        month: { one: 'Ø {count} month', other: 'Ø {count} months' },
+      },
       vsAvg: 'vs. Ø',
       avgPeriods: {
         one: 'The average covers {count} period: your data does not reach back further.',
@@ -991,11 +998,17 @@ export const messages: Dictionary = {
         week: 'Veränderung gegenüber denselben Tagen der Vorwoche',
         month: 'Veränderung gegenüber denselben Tagen des Vormonats',
       },
-      average: { week: 'Ø 4 Wochen: {value}', month: 'Ø 3 Monate: {value}' },
+      average: {
+        week: { one: 'Ø {count} Woche: {value}', other: 'Ø {count} Wochen: {value}' },
+        month: { one: 'Ø {count} Monat: {value}', other: 'Ø {count} Monate: {value}' },
+      },
       compareTitle: 'Im Vergleich',
       colPrev: { week: 'Vorwoche', month: 'Vormonat' },
       colCur: { week: 'Diese Woche', month: 'Dieser Monat' },
-      colAvg: { week: 'Ø 4 Wochen', month: 'Ø 3 Monate' },
+      colAvg: {
+        week: { one: 'Ø {count} Woche', other: 'Ø {count} Wochen' },
+        month: { one: 'Ø {count} Monat', other: 'Ø {count} Monate' },
+      },
       vsAvg: 'ggü. Ø',
       avgPeriods: {
         one: 'Der Durchschnitt umfasst {count} Zeitraum: Deine Daten reichen nicht weiter zurück.',

@@ -48,6 +48,17 @@ describe('review pages', () => {
     expect(reviewName(en, fmt, { period: 'week', key: '2026-W47', start: '2026-11-16' })).toBe('Week 47');
   });
 
+  it('name the average after the periods it covers (fewer while the data is young)', () => {
+    const de = createT('de', 'de-DE', { common: commonMessages, consistency: messages });
+    const en = createT('en', 'en-US', { common: commonMessages, consistency: messages });
+    expect(en('consistency.review.average.week', { value: '4.3', count: 4 })).toBe('Ø 4 weeks: 4.3');
+    expect(en('consistency.review.average.week', { value: '3', count: 1 })).toBe('Ø 1 week: 3');
+    expect(en('consistency.review.colAvg.month', { count: 3 })).toBe('Ø 3 months');
+    expect(de('consistency.review.average.month', { value: '16,3', count: 2 })).toBe('Ø 2 Monate: 16,3');
+    expect(de('consistency.review.colAvg.week', { count: 2 })).toBe('Ø 2 Wochen');
+    expect(de('consistency.review.colAvg.month', { count: 1 })).toBe('Ø 1 Monat');
+  });
+
   it('list every day of a week but only the active days of a month', () => {
     const week = { period: 'week', days: [day('2026-11-16', 1), day('2026-11-17'), day('2026-11-18', 2)] } as PeriodReview;
     expect(shownReviewDays(week).map((d) => d.day)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18']);

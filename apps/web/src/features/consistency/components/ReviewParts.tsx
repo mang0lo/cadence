@@ -45,7 +45,7 @@ export function PeriodHero({ r }: { r: PeriodReview }) {
   const a = r.average;
   const dist = fmt.distanceParts(r.totals.distanceM, 1);
   const elev = fmt.elevationParts(r.totals.elevationM);
-  const avg = (text: string) => (a ? t(`consistency.review.average.${r.period}`, { value: text }) : undefined);
+  const avg = (text: string) => (a ? t(`consistency.review.average.${r.period}`, { value: text, count: r.averagePeriods }) : undefined);
   const tile = (label: string, value: string, key: keyof YearTotals, avgText: (v: number) => string, unit?: string): HeroTile => ({
     label,
     value,
@@ -102,7 +102,7 @@ export function ComparisonCard({ r }: { r: PeriodReview }) {
             {p && <TH numeric>{t(`consistency.review.colPrev.${r.period}`)}</TH>}
             <TH numeric>{t(`consistency.review.colCur.${r.period}`)}</TH>
             {p && <TH numeric>{t('consistency.year.change')}</TH>}
-            {a && <TH numeric>{t(`consistency.review.colAvg.${r.period}`)}</TH>}
+            {a && <TH numeric>{t(`consistency.review.colAvg.${r.period}`, { count: r.averagePeriods })}</TH>}
             {a && <TH numeric>{t('consistency.review.vsAvg')}</TH>}
           </tr>
         </thead>
@@ -175,7 +175,7 @@ export function SportsCard({ r }: { r: PeriodReview }) {
               )}
               {r.average && (
                 <span className="inline-flex items-center gap-1">
-                  {t(`consistency.review.colAvg.${r.period}`)}: {time(s.average.durationS)}
+                  {t(`consistency.review.colAvg.${r.period}`, { count: r.averagePeriods })}: {time(s.average.durationS)}
                   <PctDelta cur={s.durationS} prev={s.average.durationS} />
                 </span>
               )}
