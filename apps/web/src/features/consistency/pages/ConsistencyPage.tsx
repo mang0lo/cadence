@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { CalendarCheck } from 'lucide-react';
+import { Link } from 'react-router';
+import { CalendarCheck, CalendarRange } from 'lucide-react';
 import { Card, ErrorState, FilterBar, Page, PageHeader, Skeleton } from '@/components/ui';
 import { useT } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings';
@@ -13,6 +14,10 @@ import { RingHistoryCard } from '../components/RingHistory';
 import { ScoreCard, ScoreTrendCard } from '../components/Score';
 import { StreakCards, StreakCardsSkeleton } from '../components/StreakCards';
 import { YearSwitcher } from '../components/YearSwitcher';
+import { reviewPath } from '../lib';
+
+const reviewLink =
+  'inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-control border border-border-strong bg-surface px-2.5 text-xs font-medium text-fg hover:bg-surface-2';
 
 export default function ConsistencyPage() {
   const t = useT();
@@ -30,7 +35,25 @@ export default function ConsistencyPage() {
   const prevData = calPrev.data?.from.startsWith(String(shownYear - 1)) ? calPrev.data : undefined;
 
   const header = (
-    <PageHeader title={t('consistency.page.title')} subtitle={t('consistency.page.subtitle')} icon={CalendarCheck} />
+    <PageHeader
+      title={t('consistency.page.title')}
+      subtitle={t('consistency.page.subtitle')}
+      icon={CalendarCheck}
+      actions={
+        o?.firstDay && (
+          <>
+            <Link to={reviewPath('week')} className={reviewLink}>
+              <CalendarRange size={14} aria-hidden />
+              {t('consistency.review.link.week')}
+            </Link>
+            <Link to={reviewPath('month')} className={reviewLink}>
+              <CalendarRange size={14} aria-hidden />
+              {t('consistency.review.link.month')}
+            </Link>
+          </>
+        )
+      }
+    />
   );
 
   if (overview.error)

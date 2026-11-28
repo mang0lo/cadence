@@ -94,20 +94,39 @@ export interface LiteWorkout {
   elevation_gain_m: number | null;
 }
 
-/** Visible workouts (optionally whose start lies in [fromTs, toTs)), ordered by start. */
-export function loadWorkouts(db: Db, athleteId: number, fromTs = -1e12, toTs = 1e12): LiteWorkout[] {
-  return all<LiteWorkout>(
+/** A LiteWorkout with what the week and month review show of an activity. */
+export interface DetailedWorkout extends LiteWorkout {
+  moving_s: number | null;
+  avg_speed: number | null;
+  avg_hr: number | null;
+  effort: number | null;
+  notes: string | null;
+}
+
+const LITE_COLS = 'id, name, sport, start_ts, tz_min, duration_s, distance_m, elevation_gain_m';
+const DETAIL_COLS = `${LITE_COLS}, moving_s, avg_speed, avg_hr, effort, notes`;
+
+function selectWorkouts<T extends LiteWorkout>(db: Db, athleteId: number, cols: string, fromTs: number, toTs: number): T[] {
+  return all<T>(
     db,
-    `SELECT id, name, sport, start_ts, tz_min, duration_s, distance_m, elevation_gain_m FROM workouts
+    `SELECT ${cols} FROM workouts
      WHERE athlete_id = ? AND hidden = 0 AND duplicate_of IS NULL AND start_ts >= ? AND start_ts < ?
      ORDER BY start_ts, id`,
     [athleteId, fromTs, toTs],
   );
 }
 
-/** Visible workouts whose LOCAL day lies in [from, to]. */
-export function loadWorkoutsByDay(db: Db, athleteId: number, from: string, to: string): LiteWorkout[] {
-  return loadWorkouts(db, athleteId, utcMidnight(from) - TZ_MARGIN_S, utcMidnight(to) + 86400 + TZ_MARGIN_S).filter(
+/** Visible workouts (optionally whose start lies in [fromTs, toTs)), ordered by start. */
+export function loadWorkouts(db: Db, athleteId: number, fromTs = -1e12, toTs = 1e12): LiteWorkout[] {
+  return selectWorkouts<LiteWorkout>(db, athleteId, LITE_COLS, fromTs, toTs);
+}
+
+/** Visible workouts whose LOCAL day lies in [from, to] (`detailed`: with the columns of DetailedWorkout). */
+export function loadWorkoutsByDay(db: Db, athleteId: number, from: string, to: string): LiteWorkout[];
+export function loadWorkoutsByDay(db: Db, athleteId: number, from: string, to: string, detailed: true): DetailedWorkout[];
+export function loadWorkoutsByDay(db: Db, athleteId: number, from: string, to: string, detailed = false): LiteWorkout[] {
+  const cols = detailed ? DETAIL_COLS : LITE_COLS;
+  return selectWorkouts(db, athleteId, cols, utcMidnight(from) - TZ_MARGIN_S, utcMidnight(to) + 86400 + TZ_MARGIN_S).filter(
     (w) => {
       const d = localDay(w.start_ts, w.tz_min);
       return d >= from && d <= to;

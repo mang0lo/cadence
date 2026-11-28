@@ -2,23 +2,26 @@
  * Dashboard widgets of the "consistency" feature, registered in ./index.tsx (FeatureModule.widgets).
  * Each widget renders its own <Card> and fetches its own data; it returns null when there is nothing to show.
  *
+ *   <ReviewWidget />    on the first day of the week "last week", on the 1st "last month", linking to their review
  *   <StreakWidget />    current daily streak, longest + weekly streak, the last 14 days
  *   <GoalsWidget />     the first goals (daily ones first) with progress, status and a check-off button
  *   <CalendarWidget />  activity calendar of the last 18 weeks
  */
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router';
-import { CalendarRange, ChevronRight, Flame, Target } from 'lucide-react';
-import type { GoalPeriod } from '@cadence/shared';
+import { CalendarRange, ChevronRight, Flame, History, Target } from 'lucide-react';
+import type { GoalPeriod, PeriodReview } from '@cadence/shared';
 import { CalendarHeatmap } from '@/components/charts/CalendarHeatmap';
 import { Card, CardHeader, ErrorState, Skeleton, cn } from '@/components/ui';
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings';
-import { useCalendar, useConsistencyMutations, useGoals, useStreaks } from './api';
+import { todayKey } from '@/lib/time';
+import { useCalendar, useConsistencyMutations, useGoals, usePeriodReview, useStreaks } from './api';
 import { GoalCheckButton, GoalIcon, GoalProgressBar, GoalStatusBadge } from './components/GoalParts';
 import { PendingNote } from './components/StreakCards';
-import { formatGoalValue, goalTitle, reachedRounding } from './lib';
+import { PctDelta } from './components/YearParts';
+import { formatGoalValue, goalTitle, justEndedKey, reachedRounding, reviewCardsFor, reviewName, reviewPath } from './lib';
 
 function MoreLink({ to, label }: { to: string; label: string }) {
   return (
@@ -34,6 +37,76 @@ function WidgetSkeleton({ height }: { height: number }) {
     <Card aria-busy>
       <Skeleton className="mb-3 h-4 w-32" />
       <div style={{ height: height - 28 }} className="animate-pulse rounded-control bg-surface-2" />
+    </Card>
+  );
+}
+
+/** The key numbers of a period that just ended against the one before, linking to its review. */
+function ReviewSummary({ r }: { r: PeriodReview }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const p = r.previous;
+  const figures = [
+    { label: t('consistency.year.activities'), value: fmt.int(r.totals.activities), cur: r.totals.activities, prev: p?.activities },
+    { label: t('consistency.year.hours'), value: fmt.hours(r.totals.durationS), cur: r.totals.durationS, prev: p?.durationS },
+    // a whole number from 100 km (mi) on: the column is narrow
+    { label: t('common.distance'), value: fmt.distance(r.totals.distanceM, fmt.distanceValue(r.totals.distanceM) < 100 ? 1 : 0), cur: r.totals.distanceM, prev: p?.distanceM },
+  ];
+  return (
+    <div className="min-w-0">
+      <CardHeader
+        title={t(`consistency.widgets.${r.period === 'week' ? 'lastWeek' : 'lastMonth'}`)}
+        subtitle={r.period === 'week' ? fmt.dayRange(r.start, r.end) : reviewName(t, fmt, r)}
+        icon={History}
+        actions={<MoreLink to={reviewPath(r.period, r.key)} label={t('consistency.widgets.openReview')} />}
+      />
+      <div className="grid grid-cols-3 gap-3">
+        {figures.map((x) => (
+          <div key={x.label} className="min-w-0">
+            <div className="truncate text-xs text-fg-3">{x.label}</div>
+            <div className="truncate text-lg font-semibold tracking-tight text-fg">{x.value}</div>
+            {x.prev !== undefined && (
+              <div className="text-xs">
+                <PctDelta cur={x.cur} prev={x.prev} />
+              </div>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The look back at the period that just ended: last week on the first day of the athlete's week, last month on the
+ * 1st. Nothing on other days, or while the data does not cover that period yet (an older export).
+ */
+export function ReviewWidget() {
+  const { settings } = useSettings();
+  const today = todayKey();
+  const cards = reviewCardsFor(today, settings.weekStart);
+  const week = usePeriodReview(cards.includes('week') ? 'week' : null, null);
+  const month = usePeriodReview(cards.includes('month') ? 'month' : null, null);
+  if (!cards.length) return null;
+  const error = week.error ?? month.error;
+  if (error)
+    return (
+      <Card>
+        <ErrorState error={error} />
+      </Card>
+    );
+  if ((cards.includes('week') && !week.data) || (cards.includes('month') && !month.data)) return <WidgetSkeleton height={150} />;
+  const shown = [week.data, month.data].filter(
+    (r): r is PeriodReview => !!r && cards.includes(r.period) && r.key === justEndedKey(r.period, today, settings.weekStart),
+  );
+  if (!shown.length) return null;
+  return (
+    <Card>
+      <div className="space-y-4 divide-y divide-border [&>*+*]:pt-4">
+        {shown.map((r) => (
+          <ReviewSummary key={r.period} r={r} />
+        ))}
+      </div>
     </Card>
   );
 }
