@@ -32,6 +32,7 @@ import { useMetricFormat } from '../../lib/metrics';
 import { stageColor, stageSeconds, STAGE_STACK } from '../../lib/sleep';
 import { tzSpan } from '../../lib/tz';
 import { useStageLabel } from './SleepCharts';
+import { SleepScoreCard } from './SleepScore';
 
 const HR = HK.heartRate;
 const HRV = HK.hrv;
@@ -512,6 +513,7 @@ export function NightDetail({
           </StatRow>
         )}
       </Card>
+      {n?.score && <SleepScoreCard score={n.score} />}
       {n && (n.timed ? <Hypnogram night={n} /> : <StageTotals night={n} />)}
       {n && <PhysiologyPanel night={n} />}
     </section>
