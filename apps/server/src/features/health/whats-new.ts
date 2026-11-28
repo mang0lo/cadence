@@ -24,9 +24,11 @@ function bestsListedWith(db: Db, athleteId: number, prev: DataMoment): Set<strin
   const out = new Set<string>();
   for (const r of all<{ d: unknown; h: unknown }>(
     db,
-    `SELECT json_extract(stats, '$.exportDate') AS d, json_extract(stats, '$.summary.highlights') AS h FROM import_jobs
-     WHERE athlete_id = ? AND kind = 'import' AND status = 'done' AND json_valid(stats)
-       AND json_extract(stats, '$.exportDate') IS NOT NULL`,
+    `SELECT d, h FROM (
+       SELECT CASE WHEN json_valid(stats) THEN json_extract(stats, '$.exportDate') END AS d,
+              CASE WHEN json_valid(stats) THEN json_extract(stats, '$.summary.highlights') END AS h
+       FROM import_jobs WHERE athlete_id = ? AND kind = 'import' AND status = 'done')
+     WHERE d IS NOT NULL AND h IS NOT NULL`,
     [athleteId],
   )) {
     if (typeof r.d !== 'string' || typeof r.h !== 'string' || parseAppleDate(r.d)?.ts !== prev.ts) continue;
