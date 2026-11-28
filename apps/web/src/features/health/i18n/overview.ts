@@ -50,6 +50,8 @@ export const widget: Dictionary = {
     hrv: 'HRV',
     efficiency: 'efficiency {value}',
     goalProgress: '{pct} of your sleep goal',
+    sleepScore: 'Score {score}',
+    sleepDebt: 'debt {debt}',
   },
   de: {
     title: 'Gesundheit im Überblick',
@@ -59,5 +61,7 @@ export const widget: Dictionary = {
     hrv: 'HRV',
     efficiency: 'Effizienz {value}',
     goalProgress: '{pct} deines Schlafziels',
+    sleepScore: 'Schlafwert {score}',
+    sleepDebt: 'Schlafschuld {debt}',
   },
 };

@@ -258,6 +258,23 @@ function quantile(sorted: number[], q: number): number {
   return sorted[a]! + (sorted[b]! - sorted[a]!) * (pos - a);
 }
 
+/**
+ * Was the training of day number `dn` unusually hard? Its load (relative effort) reaches the HARD_QUANTILE of the
+ * active days in the HARD_WINDOW days before, of which there are at least HARD_MIN_DAYS. Also used for the sleep need.
+ */
+export function isHardDay(loadByDay: ReadonlyMap<number, number>, dn: number): boolean {
+  const load = loadByDay.get(dn) ?? 0;
+  if (!(load > 0)) return false;
+  const active: number[] = [];
+  for (let k = dn - HARD_WINDOW; k < dn; k++) {
+    const v = loadByDay.get(k);
+    if (v !== undefined && v > 0) active.push(v);
+  }
+  if (active.length < HARD_MIN_DAYS) return false;
+  active.sort((a, b) => a - b);
+  return load >= quantile(active, HARD_QUANTILE);
+}
+
 interface FactorState extends ReadinessFactor {
   notable: boolean;
 }
@@ -428,13 +445,7 @@ export function createReadinessModel(input: ReadinessInput): ReadinessModel {
       return { f, hardDay: false };
     }
     const yesterday = loadByDay.get(prev) ?? 0;
-    const active: number[] = [];
-    for (let k = prev - HARD_WINDOW; k < prev; k++) {
-      const v = loadByDay.get(k);
-      if (v !== undefined && v > 0) active.push(v);
-    }
-    active.sort((a, b) => a - b);
-    const hardDay = active.length >= HARD_MIN_DAYS && yesterday > 0 && yesterday >= quantile(active, HARD_QUANTILE);
+    const hardDay = isHardDay(loadByDay, prev);
     f.valueDay = dayFromNumber(prev);
     f.detail = {
       ctl: round(state.ctl, 1),

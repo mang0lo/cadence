@@ -29,9 +29,11 @@ import { useStoredState } from '@/lib/storage';
 import { addDays } from '@/lib/time';
 import { TrendDelta } from '../components/TrendDelta';
 import { NightDetail } from '../components/sleep/NightDetail';
-import { DurationChart, ScheduleChart, StagesChart } from '../components/sleep/SleepCharts';
+import { DurationChart, ScheduleChart, ScoreChart, StagesChart } from '../components/sleep/SleepCharts';
+import { SleepDebtCard } from '../components/sleep/SleepDebt';
 import { useDayParam, useHealthMeta } from '../lib/hooks';
 import { scheduleStats, tracked, wrapMinutes } from '../lib/sleep';
+import { meanScore } from '../lib/sleepScore';
 
 const SPANS = [30, 90, 180] as const;
 const GOAL_OPTIONS = Array.from({ length: 9 }, (_, i) => 360 + i * 30); // 6 h … 10 h
@@ -97,6 +99,8 @@ export default function SleepPage() {
       sched,
       schedPrev,
       goalMet: trackedNow.filter((n) => n.asleepS >= goalMin * 60).length,
+      score: meanScore(main),
+      scorePrev: meanScore(previous),
     };
   }, [trackedNow, trackedPrev, main, previous, goalMin]);
 
@@ -112,6 +116,7 @@ export default function SleepPage() {
     stats.asleep !== null && stats.asleepPrev !== null ? Math.round((stats.asleep - stats.asleepPrev) / 60) : null;
   const effDelta =
     stats.eff !== null && stats.effPrev !== null ? Math.round((stats.eff - stats.effPrev) * 1000) / 10 : null;
+  const scoreDelta = stats.score !== null && stats.scorePrev !== null ? Math.round(stats.score - stats.scorePrev) : null;
 
   const goalOptions = GOAL_OPTIONS.includes(goalMin) ? GOAL_OPTIONS : [...GOAL_OPTIONS, goalMin].sort((a, b) => a - b);
 
@@ -123,16 +128,21 @@ export default function SleepPage() {
         icon={Moon}
         actions={
           hasSleep && (
-            <label className="flex items-center gap-2 text-xs font-medium text-fg-3">
-              {t('health.sleep.goal.label')}
-              <Select
-                value={String(goalMin)}
-                onChange={(v) => void setGoal(Number(v))}
-                options={goalOptions.map((m) => ({ value: String(m), label: fmt.durationShort(m * 60) }))}
-                aria-label={t('health.sleep.goal.label')}
-                size="sm"
-              />
-            </label>
+            <>
+              <label className="flex items-center gap-2 text-xs font-medium whitespace-nowrap text-fg-3">
+                {t('health.sleep.goal.label')}
+                <Select
+                  value={String(goalMin)}
+                  onChange={(v) => void setGoal(Number(v))}
+                  options={goalOptions.map((m) => ({ value: String(m), label: fmt.durationShort(m * 60) }))}
+                  aria-label={t('health.sleep.goal.label')}
+                  size="sm"
+                />
+              </label>
+              {meta.data?.sleepGoalSource === 'export' && (
+                <span className="text-xs text-fg-3">{t('health.sleep.goal.fromExport')}</span>
+              )}
+            </>
           )
         }
       >
@@ -174,6 +184,12 @@ export default function SleepPage() {
               <p className="py-2 text-sm text-fg-3">{t('health.sleep.noTrackedNights')}</p>
             ) : (
               <StatRow>
+                <Stat
+                  label={t('health.sleep.stats.avgScore')}
+                  value={stats.score !== null ? fmt.int(stats.score) : '–'}
+                  delta={scoreDelta !== null && <TrendDelta value={scoreDelta} good="up" text={fmt.signed(scoreDelta)} />}
+                  hint={scoreDelta !== null ? t('health.sleep.stats.vsPrev', { count: span }) : undefined}
+                />
                 <Stat
                   label={t('health.sleep.stats.avgAsleep')}
                   value={stats.asleep !== null ? fmt.durationShort(stats.asleep) : '–'}
@@ -222,6 +238,12 @@ export default function SleepPage() {
             </>
           ) : (
             <>
+              {trackedNow.length > 0 && (
+                <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
+                  <ScoreChart nights={main} selectedDay={day} onSelect={setDay} />
+                  <SleepDebtCard onSelect={setDay} />
+                </div>
+              )}
               {trackedNow.length > 0 && <StagesChart nights={main} selectedDay={day} onSelect={setDay} />}
               {trackedNow.length > 0 && (
                 <div className="grid grid-cols-[minmax(0,1fr)] gap-4 xl:grid-cols-2">
