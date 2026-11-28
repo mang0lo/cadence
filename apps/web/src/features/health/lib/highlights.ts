@@ -112,6 +112,14 @@ export function bestOfHighlight(h: HealthHighlight): HealthBest | null {
   };
 }
 
+/**
+ * Subtitle of the Highlights widget. The findings end on the latest day with data ("in the last 30 days", "for 3
+ * weeks"): when that is not today, the subtitle names it, like the readiness widget does.
+ */
+export function highlightsSubtitle(t: TFunction, day: (d: string) => string, asOf: string | null | undefined, today: string): string {
+  return asOf && asOf !== today ? t('health.common.asOf', { date: day(asOf) }) : t('health.highlights.subtitle');
+}
+
 const VOLUME_VERBS = new Set(['run', 'ride', 'walk', 'hike', 'swim']);
 
 /** The sentence of a highlight and a quieter detail line (or null). */

@@ -11,6 +11,7 @@ import { Spark } from './components/Spark';
 import { useDayLabel } from './components/MetricCard';
 import { ReadinessBandBadge, ReadinessRing, ReasonList } from './components/readiness/ReadinessRing';
 import { HighlightList } from './components/trends/HighlightList';
+import { highlightsSubtitle } from './lib/highlights';
 import { durationParts, useMetricFormat, type ValueParts } from './lib/metrics';
 import { useReadiness } from './lib/readiness';
 
@@ -109,6 +110,7 @@ export function ReadinessWidget() {
 /** The few significant findings in the health and training data, in plain language; nothing when there are none. */
 export function HighlightsWidget() {
   const t = useT();
+  const fmt = useFormat();
   const q = useApi<HealthHighlightsResponse>(['health', 'highlights'], '/health/highlights', undefined, { staleTime: 60_000 });
   const items = q.data?.highlights ?? [];
   if (!items.length) return null;
@@ -116,7 +118,7 @@ export function HighlightsWidget() {
     <Card>
       <CardHeader
         title={t('health.highlights.title')}
-        subtitle={t('health.highlights.subtitle')}
+        subtitle={highlightsSubtitle(t, (d) => fmt.day(d, 'day'), q.data?.asOf, todayKey())}
         icon={Lightbulb}
         actions={
           <Link to="/health" className="inline-flex items-center gap-0.5 text-xs font-medium text-accent-fg hover:underline">

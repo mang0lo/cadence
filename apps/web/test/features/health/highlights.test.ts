@@ -6,6 +6,7 @@ import {
   bestValue,
   directionKey,
   highlightText,
+  highlightsSubtitle,
   trendChange,
   type HighlightFormat,
 } from '@/features/health/lib/highlights';
@@ -131,6 +132,15 @@ describe('health highlight wording', () => {
     expect(trendChange({ metric: 'runs', recent: 3.125, baseline: 2.941, better: 'up' }, paceSeconds)).toEqual({ value: -20, good: 'down' });
     expect(trendChange({ metric: 'x', recent: 51, baseline: 54, better: 'down' }, paceSeconds)).toEqual({ value: -3, good: 'down' });
     expect(trendChange({ metric: 'x', recent: null, baseline: 54, better: 'down' }, paceSeconds)).toBeNull();
+  });
+
+  it('names the day the widget findings end on when it is not today', () => {
+    const day = (d: string) => `<${d}>`;
+    expect(highlightsSubtitle(format('en').t, day, '2026-11-28', '2026-11-28')).toBe('What stands out in your data');
+    // an export of five days ago: "in the last 30 days" ends there
+    expect(highlightsSubtitle(format('en').t, day, '2026-11-23', '2026-11-28')).toBe('As of <2026-11-23>');
+    expect(highlightsSubtitle(format('de').t, day, '2026-11-23', '2026-11-28')).toBe('Stand <2026-11-23>');
+    expect(highlightsSubtitle(format('en').t, day, null, '2026-11-28')).toBe('What stands out in your data');
   });
 
   it('names the direction of a trend, faster or slower for runs', () => {
