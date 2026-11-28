@@ -34,12 +34,16 @@ type Range = { start: string; end: string };
 
 /**
  * The latest finished period: it ends on or before the last day the data covers, and before today (today is not over
- * yet). With an older export that is the last period the export covers completely.
+ * yet). With an older export that is the last period the export covers completely. Null when no period a key can name
+ * (1970 – 2200) ends by then.
  */
-export function latestReviewKey(period: ReviewPeriod, days: { today: string; asOf: string }, weekStart: 0 | 1): string {
+export function latestReviewKey(period: ReviewPeriod, days: { today: string; asOf: string }, weekStart: 0 | 1): string | null {
   const last = days.asOf < days.today ? days.asOf : plusDays(days.today, -1);
   const key = reviewKeyOf(period, last, weekStart);
-  return reviewRange(period, key, weekStart)!.end <= last ? key : shiftReviewKey(period, key, weekStart, -1)!;
+  const range = reviewRange(period, key, weekStart);
+  if (!range) return null;
+  const latest = range.end <= last ? key : shiftReviewKey(period, key, weekStart, -1);
+  return latest && reviewRange(period, latest, weekStart) ? latest : null;
 }
 
 /** The first `length` days of a period (the part a running period has reached), the whole period without a length. */
@@ -221,6 +225,7 @@ export function periodReview(db: Db, athleteId: number, period: ReviewPeriod, ke
   const days = resolveDays(db, athleteId, today);
   const firstDay = firstDataDay(db, athleteId);
   const k = key ?? latestReviewKey(period, days, weekStart);
+  if (k === null) throw badRequest(`No ${period} ends before ${days.today}`);
   const range = reviewRange(period, k, weekStart);
   if (!range) throw badRequest(`Invalid ${period} key: ${k}`);
   if (range.start > days.asOf) throw notFound('Review');
@@ -231,7 +236,9 @@ export function periodReview(db: Db, athleteId: number, period: ReviewPeriod, ke
   const earlierRanges: Range[] = [];
   for (let i = 1; i <= REVIEW_AVERAGE_PERIODS[period]; i++) {
     const r = reviewRange(period, shiftReviewKey(period, k, weekStart, -i) ?? '', weekStart);
-    if (r && covered(r)) earlierRanges.push(leadingDays(r, length));
+    // the compared days (a running period: the same first days) must reach the first data day, or they compare nothing
+    const compared = r && leadingDays(r, length);
+    if (compared && covered(compared)) earlierRanges.push(compared);
   }
   // the periods before an uncovered one are not covered either: the first one is the previous period
   const prevRange = earlierRanges[0] ?? null;

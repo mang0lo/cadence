@@ -88,8 +88,8 @@ const ctx = (): DeriveContext => ({
   changes: { recordTypes: 'all', effortBasis: false, duplicateFlips: [] },
 });
 
-async function review(query: string): Promise<PeriodReview> {
-  const res = await app.inject({ url: `/api/consistency/review?${query}&today=${TODAY}` });
+async function review(query: string, today = TODAY): Promise<PeriodReview> {
+  const res = await app.inject({ url: `/api/consistency/review?${query}&today=${today}` });
   expect(res.statusCode, `${query}: ${res.body.slice(0, 300)}`).toBe(200);
   return res.json<PeriodReview>();
 }
@@ -303,6 +303,24 @@ describe('week and month in review', () => {
     // 1 – 23 November against 1 – 23 October
     expect(nov.totals.activities).toBe(7);
     expect(nov.previous).toMatchObject({ activities: 1, distanceM: 10_000 });
+  });
+
+  it('compares a running period only with earlier days the data covers', async () => {
+    // Monday 26 Oct: the Monday before (19 Oct) lies before the first data (Tuesday 20 Oct)
+    const week = await review('period=week&key=2026-W44', '2026-10-26');
+    expect(week).toMatchObject({ complete: false, previousKey: '2026-W43', previous: null, average: null, averagePeriods: 0 });
+    // 1 – 5 November: 1 – 5 October lies before the first data as well
+    const month = await review('period=month&key=2026-11', '2026-11-05');
+    expect(month).toMatchObject({ complete: false, previousKey: '2026-10', previous: null, average: null, averagePeriods: 0 });
+    expect(month.totals.activities).toBe(1);
+    expect(month.bySport.every((s) => s.previous.count === 0 && s.average.count === 0)).toBe(true);
+    // from the first data day on the days before count again (W44 as of Tuesday: 20 Oct had its run)
+    expect(await review('period=week&key=2026-W44', '2026-10-27')).toMatchObject({ previous: { activities: 1 }, averagePeriods: 1 });
+  });
+
+  it('answers a today before every reviewable period with a 400', async () => {
+    for (const q of ['period=month&today=1970-01-01', 'period=week&today=1970-01-01'])
+      expect((await app.inject({ url: `/api/consistency/review?${q}` })).statusCode, q).toBe(400);
   });
 
   it('follows the athlete week start and refuses keys that name no period', async () => {
