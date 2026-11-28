@@ -748,9 +748,12 @@ export interface PeriodReview {
   previousKey: string | null;
   nextKey: string | null;
   totals: YearTotals;
-  /** The previous period; null when the data starts later. */
+  /** The previous period (while this one runs: its same first days); null when the data starts later. */
   previous: YearTotals | null;
-  /** Mean per period over the 4 weeks / 3 months before (only periods the data covers); null without them. */
+  /**
+   * Mean per period over the 4 weeks / 3 months before (only periods the data covers: while this one runs, whose same
+   * first days reach the first data day); null without them.
+   */
   average: YearTotals | null;
   averagePeriods: number;
   /** Sports of the period, the previous period and the average, by time this period. */
