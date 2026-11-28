@@ -62,7 +62,8 @@ function useRows(trends: HealthTrend[] | undefined): Row[] {
       if (v === null) return [{ value: '–', unit: '' }];
       if (metric === 'runs') return [fmt.paceParts(v, 'run')];
       const p = m.parts(formatId(metric), v);
-      return p.unit ? [p] : durationParts(p.value);
+      // durations ("7 h 26 m") with the numbers large and the units small; counts (steps) have no unit
+      return m.spec(formatId(metric)).duration ? durationParts(p.value) : [p];
     };
     return (trends ?? []).map((trend) => {
       const c = trendChange(trend, pace.toChart);

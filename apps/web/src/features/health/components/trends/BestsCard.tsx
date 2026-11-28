@@ -38,11 +38,12 @@ export function BestsCard() {
       ) : !q.data?.bests.length ? (
         <p className="text-sm text-fg-3">{t('health.bests.empty')}</p>
       ) : (
-        <ul className="-my-2 divide-y divide-border">
+        // one column beside the Trends card, several below it
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))] gap-x-6 gap-y-4">
           {q.data.bests.map((b) => {
             const Icon = ICONS[b.key];
             return (
-              <li key={b.key} className="flex items-start gap-3 py-2.5">
+              <li key={b.key} className="flex min-w-0 items-start gap-3">
                 <span className="mt-0.5 grid size-7 shrink-0 place-items-center rounded-full bg-accent-soft text-accent-fg">
                   <Icon size={14} aria-hidden />
                 </span>
