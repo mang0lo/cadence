@@ -150,7 +150,7 @@ export const highlights: Dictionary = {
 export const bests: Dictionary = {
   en: {
     title: 'Health bests',
-    subtitle: 'Over your whole history',
+    subtitle: 'Across all your data',
     empty: 'No bests yet: they need a few weeks of data.',
     names: {
       restingHr7d: 'Lowest 7-day resting heart rate',
@@ -173,7 +173,7 @@ export const bests: Dictionary = {
   },
   de: {
     title: 'Gesundheits-Bestmarken',
-    subtitle: 'Über deine ganze Geschichte',
+    subtitle: 'Über alle deine Daten',
     empty: 'Noch keine Bestmarken: Sie brauchen ein paar Wochen Daten.',
     names: {
       restingHr7d: 'Niedrigster 7-Tage-Ruhepuls',
