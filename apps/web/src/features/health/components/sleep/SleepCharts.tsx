@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import type { BarSeriesOption } from 'echarts';
-import { BedDouble, Clock, Moon } from 'lucide-react';
+import { BedDouble, Clock, Gauge, Moon } from 'lucide-react';
 import { rollingMeanByDay, type SleepNight, type SleepStage } from '@cadence/shared';
 import { ChartCard } from '@/components/charts/ChartCard';
 import { EChart } from '@/components/charts/EChart';
@@ -30,6 +30,7 @@ import {
   wakeOffset,
   wrapMinutes,
 } from '../../lib/sleep';
+import { scoreTrend } from '../../lib/sleepScore';
 
 /** Labels of the sleep stages in the current language. */
 export function useStageLabel() {
@@ -371,6 +372,115 @@ export function ScheduleChart({ nights, selectedDay, onSelect }: ChartProps) {
         ariaLabel={t('health.sleep.schedule.title')}
         onReady={onChartClick}
       />
+    </ChartCard>
+  );
+}
+
+/** Sleep score per night and its 7-night average; click a night to open it. */
+export function ScoreChart({ nights, selectedDay, onSelect }: ChartProps) {
+  const t = useT();
+  const fmt = useFormat();
+  const theme = useChartTheme();
+  const data = useMemo(() => scoreTrend(nights), [nights]);
+  const onChartClick = useChartClick((i) => {
+    const p = data[i];
+    if (p) onSelect(p.night.day);
+  });
+  const names = useMemo(
+    () => ({ daily: t('health.sleep.score.trend.daily'), avg: t('health.sleep.score.trend.avg7') }),
+    [t],
+  );
+
+  const option = useMemo(() => {
+    const days = data.map((p) => p.night.day);
+    const dailyColor = theme.seqBlue[1]!;
+    const avgColor = theme.seqBlue[3]!;
+    const daily = lineSeries(theme, names.daily, data.map((p) => p.score), dailyColor, {
+      lineStyle: { width: 1.5, color: dailyColor, cap: 'round', join: 'round' },
+      showSymbol: data.length <= 60,
+      symbolSize: 6,
+    });
+    const sel = selectedDay ? days.indexOf(selectedDay) : -1;
+    if (sel >= 0) {
+      daily.markArea = {
+        silent: true,
+        itemStyle: { color: theme.accent, opacity: 0.1 },
+        data: [[{ xAxis: selectedDay as string }, { xAxis: selectedDay as string }]],
+      };
+    }
+    const avg = lineSeries(theme, names.avg, data.map((p) => p.avg7), avgColor, { connectNulls: false });
+    const lowest = data.length ? Math.min(...data.map((p) => p.score)) : 0;
+    return {
+      grid: grid({ top: 34 }),
+      legend: legend(theme, 'line', { data: [names.daily, names.avg], ...LEGEND_LINE_ICON }),
+      tooltip: axisTooltip(
+        theme,
+        (params) => {
+          const p = data[(params as { dataIndex: number }[])[0]?.dataIndex ?? -1];
+          if (!p) return '';
+          const rows = [
+            {
+              color: dailyColor,
+              label: `${names.daily} · ${t(`health.sleep.score.bands.${p.night.score!.band}`)}`,
+              value: fmt.int(p.score),
+            },
+          ];
+          if (p.avg7 !== null) rows.push({ color: avgColor, label: names.avg, value: fmt.num(p.avg7, 0) });
+          return tooltipHtml(fmt.day(p.night.day, 'weekdayShort'), rows, theme);
+        },
+        { axisPointer: { type: 'shadow', shadowStyle: { color: theme.grid, opacity: 0.35 } } },
+      ),
+      xAxis: categoryAxis(theme, days, {
+        axisLabel: { color: theme.muted, fontSize: 11, hideOverlap: true, formatter: (d: string) => fmt.day(d, 'dayShort') },
+      }),
+      yAxis: valueAxis(theme, {
+        min: Math.max(0, Math.floor((lowest - 5) / 10) * 10),
+        max: 100,
+        axisLabel: { color: theme.muted, fontSize: 11, formatter: (v: number) => fmt.int(v) },
+      }),
+      series: [daily, avg],
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data, names, theme, selectedDay, fmt]);
+
+  // rows only while the table view is open, newest first
+  const table = useMemo(
+    () => () => ({
+      columns: [
+        { key: 'day', label: t('health.sleep.table.date') },
+        { key: 'score', label: t('health.sleep.score.table.score'), numeric: true },
+        { key: 'rating', label: t('health.sleep.score.table.rating') },
+        { key: 'duration', label: t('health.sleep.score.parts.duration'), numeric: true },
+        { key: 'bedtime', label: t('health.sleep.score.parts.bedtime'), numeric: true },
+        { key: 'interruptions', label: t('health.sleep.score.parts.interruptions'), numeric: true },
+        { key: 'avg', label: names.avg, numeric: true },
+      ],
+      rows: [...data].reverse().map((p) => {
+        const s = p.night.score!;
+        const pts = (part: { points: number; max: number } | null) =>
+          part ? t('health.sleep.score.points', { points: part.points, max: part.max }) : '–';
+        return {
+          day: fmt.day(p.night.day, 'weekdayShort'),
+          score: fmt.int(s.score),
+          rating: t(`health.sleep.score.bands.${s.band}`),
+          duration: pts(s.duration),
+          bedtime: pts(s.bedtime),
+          interruptions: pts(s.interruptions),
+          avg: p.avg7 === null ? '–' : fmt.num(p.avg7, 0),
+        };
+      }),
+    }),
+    [data, fmt, t, names],
+  );
+
+  return (
+    <ChartCard
+      title={t('health.sleep.score.trend.title')}
+      subtitle={t('health.sleep.score.trend.subtitle')}
+      icon={Gauge}
+      table={table}
+    >
+      <EChart option={option} height={260} ariaLabel={t('health.sleep.score.trend.title')} onReady={onChartClick} />
     </ChartCard>
   );
 }

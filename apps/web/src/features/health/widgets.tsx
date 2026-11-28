@@ -203,6 +203,13 @@ export function HealthSnapshotCard() {
   const sleepPct = sleep ? sleep.value / sleep.goalMin : 0;
   // the notation of the sleep pages, numbers large and units small so "6 Std. 53 Min." fits the narrow dashboard column
   const sleepText = sleep ? fmt.durationShort(sleep.value * 60) : '';
+  // "Score 82 · debt 3.1 h"
+  const scoreLine = sleep
+    ? [
+        ...(sleep.score ? [t('health.widget.sleepScore', { score: sleep.score.score })] : []),
+        ...(sleep.debtS !== null ? [t('health.widget.sleepDebt', { debt: fmt.hours(sleep.debtS) })] : []),
+      ].join(' · ')
+    : '';
 
   return (
     <Card className="@container">
@@ -231,6 +238,7 @@ export function HealthSnapshotCard() {
               <>
                 {dayLabel(sleep.day)}
                 {sleep.efficiency !== null && ` · ${t('health.widget.efficiency', { value: fmt.pct(sleep.efficiency) })}`}
+                {scoreLine && <span className="mt-0.5 block font-medium text-fg-2">{scoreLine}</span>}
               </>
             }
             extra={
