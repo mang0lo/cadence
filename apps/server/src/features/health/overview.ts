@@ -13,6 +13,7 @@ import {
 } from '@cadence/shared';
 import { all, get, type Db } from '../../db/db';
 import { addDays, nowSec } from '../../lib/time';
+import { NIGHT_COLS, scoredNights, sleepDebtAt, type NightRow } from './sleep';
 import { aggregationOfMetric, dataRange, getHealthSettings } from './util';
 
 interface DayRow {
@@ -212,16 +213,23 @@ export function buildSnapshot(db: Db, athleteId: number): HealthSnapshot {
   const sleepBase = snapshotValue(db, athleteId, 'sleep', asOf, 14);
   let sleep: HealthSnapshot['sleep'] = null;
   if (sleepBase) {
-    const night = get<{ in_bed_s: number; efficiency: number | null }>(
+    const row = get<NightRow>(
       db,
-      `SELECT in_bed_s, efficiency FROM health_sleep_nights WHERE athlete_id = ? AND kind = 'night' AND day = ?`,
+      `SELECT ${NIGHT_COLS} FROM health_sleep_nights WHERE athlete_id = ? AND kind = 'night' AND day = ?`,
       [athleteId, sleepBase.day],
     );
+    const goalMin = getHealthSettings(db, athleteId).sleepGoalMin;
+    const night = row ? scoredNights(db, athleteId, [row], goalMin * 60)[0]! : null;
+    // debt of the 14 nights up to the latest day with data, need of the night after it
+    const { debt, need } = sleepDebtAt(db, athleteId, asOf);
     sleep = {
       ...sleepBase,
-      inBedS: night?.in_bed_s ?? 0,
+      inBedS: night?.inBedS ?? 0,
       efficiency: night?.efficiency ?? null,
-      goalMin: getHealthSettings(db, athleteId).sleepGoalMin,
+      goalMin,
+      score: night?.score ?? null,
+      debtS: debt?.debtS ?? null,
+      needS: need?.needS ?? null,
     };
   }
   // Apple's steps of the day an export was taken on are only its morning: show the last complete day instead

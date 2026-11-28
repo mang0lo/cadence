@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   SLEEP_STAGE_CODES,
   mean,
+  type SleepDebtResponse,
   type SleepNight,
   type SleepNightDetail,
   type SleepPhysiology,
@@ -12,8 +13,9 @@ import {
 import { all, get, type Db } from '../../db/db';
 import { notFound } from '../../lib/http';
 import { addDays } from '../../lib/time';
-import { NIGHT_COLS, toNight, type NightRow } from './sleep';
-import { checkDayOrder, dayParam, typeIdByIdentifier } from './util';
+import { NIGHT_COLS, scoredNights, sleepDebtAt, type NightRow } from './sleep';
+import { sleepDebtModelInfo } from './sleep-score';
+import { checkDayOrder, dataRange, dayParam, typeIdByIdentifier } from './util';
 
 const nightsQuery = z.object({
   fromDay: dayParam.optional(),
@@ -25,6 +27,8 @@ const nightQuery = z.object({
   day: dayParam.optional(),
   id: z.coerce.number().int().positive().optional(),
 });
+
+const debtQuery = z.object({ day: dayParam.optional() });
 
 /** More samples than this are reduced to bucket means so the chart payload stays small. */
 const MAX_POINTS = 360;
@@ -154,7 +158,7 @@ export function registerSleepRoutes(app: FastifyInstance): void {
        ORDER BY day, bed_ts`,
       [req.athleteId, q.fromDay ?? '0000-00-00', q.toDay ?? '9999-12-31', q.kind, q.kind],
     );
-    return rows.map(toNight);
+    return scoredNights(app.db, req.athleteId, rows);
   });
 
   // One night with its hypnogram segments and the physiology recorded during it
@@ -183,7 +187,16 @@ export function registerSleepRoutes(app: FastifyInstance): void {
       );
     }
     if (!row) throw notFound('Sleep night');
-    const night = toNight(row);
+    const night = scoredNights(app.db, req.athleteId, [row])[0]!;
     return { ...night, segments: segmentsOf(row.segments, night.bedTs), physiology: sleepPhysiology(app.db, req.athleteId, night) };
+  });
+
+  // Sleep debt of the 14 nights up to a day (default: the latest day with data) and the need of the night after it
+  app.get('/sleep/debt', async (req): Promise<SleepDebtResponse> => {
+    const q = debtQuery.parse(req.query);
+    const { asOf } = dataRange(app.db, req.athleteId);
+    const day = q.day ?? asOf;
+    const { debt, need } = day ? sleepDebtAt(app.db, req.athleteId, day) : { debt: null, need: null };
+    return { asOf, debt, need, model: sleepDebtModelInfo() };
   });
 }

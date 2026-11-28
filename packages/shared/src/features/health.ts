@@ -10,6 +10,7 @@
  *   GET/PUT /settings               HealthSettings
  *   GET  /sleep/nights?fromDay=&toDay=&kind=   SleepNight[]
  *   GET  /sleep/night?day=|id=      SleepNightDetail
+ *   GET  /sleep/debt?day=           SleepDebtResponse
  *   GET  /heart/events?fromDay=&toDay=         HeartEvent[]
  *   GET  /intraday?type=&day=&bucket=          IntradayResponse
  *   GET  /body/blood-pressure?fromDay=&toDay=  BloodPressureReading[]
@@ -129,8 +130,20 @@ export interface HealthSnapshot {
   restingHr: SnapshotValue | null;
   hrv: SnapshotValue | null;
   steps: SnapshotValue | null;
-  /** Value = asleep minutes of the latest night. */
-  sleep: (SnapshotValue & { inBedS: number; efficiency: number | null; goalMin: number }) | null;
+  /**
+   * Value = asleep minutes of the latest night, with its sleep score, the sleep debt of the 14 nights up to `asOf`
+   * and the sleep need of the night after it (seconds; null when there is too little data).
+   */
+  sleep:
+    | (SnapshotValue & {
+        inBedS: number;
+        efficiency: number | null;
+        goalMin: number;
+        score: SleepScore | null;
+        debtS: number | null;
+        needS: number | null;
+      })
+    | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -184,6 +197,8 @@ export interface SleepNight {
   /** Heart rate while asleep as reported by the device (COROS); Apple nights compute it from samples. */
   avgHr: number | null;
   minHr: number | null;
+  /** Sleep score of a main night with time asleep; null for naps and nights without sleep tracking. */
+  score: SleepScore | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
