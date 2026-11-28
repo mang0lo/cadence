@@ -71,7 +71,14 @@ const H = 3600;
 function morning(over: Partial<HealthContextMorning> = {}): HealthContextMorning {
   return { day: '2026-06-20', pending: false, readiness: null, night: null, hrv: null, restingHr: null, ...over };
 }
-const value = (z: number | null): HealthContextValue => ({ metric: 'm', day: '2026-06-21', value: 1, range: null, z });
+const value = (status: HealthContextValue['status']): HealthContextValue => ({
+  metric: 'm',
+  day: '2026-06-21',
+  value: 1,
+  range: null,
+  z: null,
+  status,
+});
 const night = (asleepS: number) => ({ asleepS }) as SleepNight;
 
 describe('the one-line interpretation', () => {
@@ -88,19 +95,24 @@ describe('the one-line interpretation', () => {
   });
 
   it('then judges the next morning by its HRV and resting heart rate', () => {
-    const after = (hrv: number | null, rhr: number | null, extra: Partial<HealthContextMorning> = {}) =>
-      contextNotes(morning(), morning({ hrv: hrv === null ? null : value(hrv), restingHr: rhr === null ? null : value(rhr), ...extra }), 8 * H);
-    expect(after(-1.2, 1.5)).toEqual(['after.strained']);
-    expect(after(-1, 0.4)).toEqual(['after.hrvLow']);
-    expect(after(0.2, 1)).toEqual(['after.restingHrHigh']);
+    type S = HealthContextValue['status'] | undefined;
+    const after = (hrv: S, rhr: S, extra: Partial<HealthContextMorning> = {}) =>
+      contextNotes(
+        morning(),
+        morning({ hrv: hrv === undefined ? null : value(hrv), restingHr: rhr === undefined ? null : value(rhr), ...extra }),
+        8 * H,
+      );
+    expect(after('low', 'high')).toEqual(['after.strained']);
+    expect(after('low', 'within')).toEqual(['after.hrvLow']);
+    expect(after('within', 'high')).toEqual(['after.restingHrHigh']);
     // within (or better than) the normal range
-    expect(after(-0.9, -2)).toEqual(['after.baseline']);
-    expect(after(1.5, null)).toEqual(['after.hrvBaseline']);
-    expect(after(null, 0.9)).toEqual(['after.restingHrBaseline']);
+    expect(after('within', 'low')).toEqual(['after.baseline']);
+    expect(after('high', undefined)).toEqual(['after.hrvBaseline']);
+    expect(after(undefined, 'within')).toEqual(['after.restingHrBaseline']);
     // a value without a baseline says nothing; without values a short night does
-    expect(contextNotes(morning(), morning({ hrv: value(null), night: night(5 * H) }), 8 * H)).toEqual(['after.shortNight']);
-    expect(after(null, null, { night: night(7.5 * H) })).toEqual([]);
-    expect(after(-2, 2, { pending: true })).toEqual([]);
+    expect(after(null, undefined, { night: night(5 * H) })).toEqual(['after.shortNight']);
+    expect(after(undefined, undefined, { night: night(7.5 * H) })).toEqual([]);
+    expect(after('low', 'high', { pending: true })).toEqual([]);
   });
 });
 
@@ -223,12 +235,12 @@ describe('GET /api/health/context', () => {
     expect(c.after.night!.score!.duration.goalS).toBe(8 * 3600);
 
     // the next morning: HRV well below and resting heart rate well above the normal range
-    expect(c.after.hrv).toMatchObject({ metric: HRV, day: addDays(HARD, 1), value: 30 });
+    expect(c.after.hrv).toMatchObject({ metric: HRV, day: addDays(HARD, 1), value: 30, status: 'low' });
     expect(c.after.hrv!.z!).toBeLessThan(-3);
     expect(c.after.hrv!.range!.mean).toBeGreaterThan(45);
-    expect(c.after.restingHr).toMatchObject({ metric: RHR, day: addDays(HARD, 1), value: 60 });
+    expect(c.after.restingHr).toMatchObject({ metric: RHR, day: addDays(HARD, 1), value: 60, status: 'high' });
     expect(c.after.restingHr!.z!).toBeGreaterThan(3);
-    expect(c.before.hrv!.day).toBe(HARD);
+    expect(c.before.hrv).toMatchObject({ day: HARD, status: 'within' });
     expect(Math.abs(c.before.restingHr!.z!)).toBeLessThan(3);
     expect(c.notes).toEqual([`before.${c.before.readiness!.band}`, 'after.strained']);
 

@@ -97,24 +97,22 @@ const shortNight = (n: SleepNight | null, goalS: number) => n !== null && n.asle
 
 /**
  * The one-line interpretation, before first: the readiness band of the morning before (without a score: a night at
- * least SHORT_NIGHT_S short of the goal), then the next morning's HRV (low) and resting heart rate (high) against
- * their normal range – or that both are back within it; without them a short night after the workout.
+ * least SHORT_NIGHT_S short of the goal), then whether the next morning's HRV fell below and its resting heart rate
+ * rose above their normal range – or that they are within it (or better); without them a short night after it.
  */
 export function contextNotes(before: HealthContextMorning, after: HealthContextMorning, goalS: number): HealthContextNote[] {
   const notes: HealthContextNote[] = [];
   if (before.readiness) notes.push(`before.${before.readiness.band}`);
   else if (shortNight(before.night, goalS)) notes.push('before.shortNight');
   if (after.pending) return notes;
-  const hrvZ = after.hrv?.z ?? null;
-  const rhrZ = after.restingHr?.z ?? null;
-  const hrvLow = hrvZ !== null && hrvZ <= -NOTABLE_Z;
-  const rhrHigh = rhrZ !== null && rhrZ >= NOTABLE_Z;
-  if (hrvLow && rhrHigh) notes.push('after.strained');
-  else if (hrvLow) notes.push('after.hrvLow');
-  else if (rhrHigh) notes.push('after.restingHrHigh');
-  else if (hrvZ !== null && rhrZ !== null) notes.push('after.baseline');
-  else if (hrvZ !== null) notes.push('after.hrvBaseline');
-  else if (rhrZ !== null) notes.push('after.restingHrBaseline');
+  const hrv = after.hrv?.status ?? null;
+  const rhr = after.restingHr?.status ?? null;
+  if (hrv === 'low' && rhr === 'high') notes.push('after.strained');
+  else if (hrv === 'low') notes.push('after.hrvLow');
+  else if (rhr === 'high') notes.push('after.restingHrHigh');
+  else if (hrv !== null && rhr !== null) notes.push('after.baseline');
+  else if (hrv !== null) notes.push('after.hrvBaseline');
+  else if (rhr !== null) notes.push('after.restingHrBaseline');
   else if (shortNight(after.night, goalS)) notes.push('after.shortNight');
   return notes;
 }
@@ -195,6 +193,7 @@ export function buildHealthContext(db: Db, athleteId: number, workoutId: number)
       value: round(v.value, 1),
       range: r && { mean: round(r.mean, 1), low: round(r.low, 1), high: round(r.high, 1) },
       z: v.z === null ? null : round(v.z, 2),
+      status: v.z === null ? null : v.z <= -NOTABLE_Z ? 'low' : v.z >= NOTABLE_Z ? 'high' : 'within',
     };
   };
 

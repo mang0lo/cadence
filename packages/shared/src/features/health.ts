@@ -551,6 +551,8 @@ export interface HealthContextValue {
   range: ReadinessRange | null;
   /** Deviation from the baseline mean in baseline SDs (+ = higher than usual); null without a range. */
   z: number | null;
+  /** 'low' / 'high': outside the normal range (|z| ≥ 1, like the readiness reasons) · 'within' · null: no range yet. */
+  status: 'low' | 'high' | 'within' | null;
 }
 
 /** The morning before a workout or the one after it. */
@@ -584,19 +586,21 @@ export interface HealthContextRecovery {
  * night at least an hour short of the sleep goal), then the next morning's HRV and resting heart rate against their
  * normal range (without them: a short night after the workout).
  */
-export type HealthContextNote =
-  | 'before.ready'
-  | 'before.normal'
-  | 'before.easy'
-  | 'before.recover'
-  | 'before.shortNight'
-  | 'after.strained'
-  | 'after.hrvLow'
-  | 'after.restingHrHigh'
-  | 'after.baseline'
-  | 'after.hrvBaseline'
-  | 'after.restingHrBaseline'
-  | 'after.shortNight';
+export const HEALTH_CONTEXT_NOTES = [
+  'before.ready',
+  'before.normal',
+  'before.easy',
+  'before.recover',
+  'before.shortNight',
+  'after.strained',
+  'after.hrvLow',
+  'after.restingHrHigh',
+  'after.baseline',
+  'after.hrvBaseline',
+  'after.restingHrBaseline',
+  'after.shortNight',
+] as const;
+export type HealthContextNote = (typeof HEALTH_CONTEXT_NOTES)[number];
 
 export interface HealthContext {
   workoutId: number;
