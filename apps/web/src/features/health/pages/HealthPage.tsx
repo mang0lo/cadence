@@ -32,6 +32,8 @@ import { useApi } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { MetricCard, MetricCardSkeleton } from '../components/MetricCard';
+import { BestsCard } from '../components/trends/BestsCard';
+import { TrendsCard } from '../components/trends/TrendsCard';
 import { useMetricFormat } from '../lib/metrics';
 import { hasBodyData, useDataSources } from '@/lib/sources';
 import { ReadinessCard } from '../widgets';
@@ -189,6 +191,13 @@ export default function HealthPage() {
             </Section>
           );
         })}
+
+      {q.data && q.data.cards.length > 0 && (
+        <section className="mb-7 grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <TrendsCard />
+          <BestsCard />
+        </section>
+      )}
     </Page>
   );
 }

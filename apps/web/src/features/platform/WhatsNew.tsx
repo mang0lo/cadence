@@ -8,7 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { placeName } from '@/lib/places';
 import { SportIcon, sportColorVar, sportLabel } from '@/lib/sports';
 import { featureModules } from '../registry';
-import { markSummarySeen } from './whatsNewState';
+import { markSummarySeen, summarySections } from './whatsNewState';
 
 /** "What's new" after an import: new activities by sport, the newest ones, and every feature's highlights. */
 export function WhatsNewCard({ job }: { job: ImportJob & { stats: { summary: ImportSummary } } }) {
@@ -24,21 +24,27 @@ export function WhatsNewCard({ job }: { job: ImportJob & { stats: { summary: Imp
         : `${fmt.day(s.fromDay, 'day')} – ${fmt.day(s.toDay, 'day')}`
       : null;
   const finished = job.finishedAt ? fmt.browserDate(job.finishedAt, 'dateTime') : '';
-  const sections = featureModules.flatMap((f) => {
-    const items = s.highlights.filter((h) => h.feature === f.name);
-    return f.whatsNew && items.length ? [{ name: f.name, Component: f.whatsNew, items }] : [];
-  });
+  // also after an import without new activities: health bests and highlights, trophies of the rings
+  const sections = summarySections(s.highlights, featureModules);
+  const featureSections = sections.map(({ name, Component, items }) => (
+    <Suspense key={name} fallback={null}>
+      <Component items={items} />
+    </Suspense>
+  ));
 
   return (
     <Card>
       <CardHeader title={t('platform.whatsNew.title')} subtitle={t('platform.whatsNew.subtitle', { date: finished })} icon={Sparkles} />
       {s.count === 0 ? (
-        <p className="text-sm text-fg-2">
-          {t('platform.whatsNew.nothing')}
-          {job.stats.recordsInserted > 0 && (
-            <span className="text-fg-3"> {t('platform.whatsNew.healthRecords', { count: job.stats.recordsInserted })}</span>
-          )}
-        </p>
+        <div className="flex flex-col gap-5">
+          <p className="text-sm text-fg-2">
+            {job.stats.recordsInserted > 0 ? t('platform.whatsNew.noActivities') : t('platform.whatsNew.nothing')}
+            {job.stats.recordsInserted > 0 && (
+              <span className="text-fg-3"> {t('platform.whatsNew.healthRecords', { count: job.stats.recordsInserted })}</span>
+            )}
+          </p>
+          {featureSections}
+        </div>
       ) : (
         <div className="flex flex-col gap-5">
           <div>
@@ -97,11 +103,7 @@ export function WhatsNewCard({ job }: { job: ImportJob & { stats: { summary: Imp
             </section>
           )}
 
-          {sections.map(({ name, Component, items }) => (
-            <Suspense key={name} fallback={null}>
-              <Component items={items} />
-            </Suspense>
-          ))}
+          {featureSections}
 
           {!s.initial && !sections.length && (
             <p className="flex items-center gap-2 text-xs text-fg-3">

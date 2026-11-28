@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ImportJob, ImportSummary } from '@cadence/shared';
+import type { ImportHighlight, ImportJob, ImportSummary } from '@cadence/shared';
 import { storage } from '@/lib/storage';
 
 const SEEN_KEY = 'cadence.whatsNew.seen';
@@ -18,6 +18,20 @@ export function markSummarySeen(jobId: string): void {
 export function latestSummaryJob(jobs: ImportJob[]): (ImportJob & { stats: { summary: ImportSummary } }) | null {
   const job = jobs.find((j) => j.kind === 'import' && j.status === 'done');
   return job?.stats.summary ? (job as ImportJob & { stats: { summary: ImportSummary } }) : null;
+}
+
+/**
+ * The feature sections of a summary, in registry order: each feature with a `whatsNew` component and highlights of
+ * its own. Also for an import without new activities (health bests and highlights, trophies of the rings).
+ */
+export function summarySections<C>(
+  highlights: readonly ImportHighlight[],
+  modules: readonly { name: string; whatsNew?: C }[],
+): { name: string; Component: C; items: ImportHighlight[] }[] {
+  return modules.flatMap((f) => {
+    const items = highlights.filter((h) => h.feature === f.name);
+    return f.whatsNew && items.length ? [{ name: f.name, Component: f.whatsNew, items }] : [];
+  });
 }
 
 /** Personal records (rank 1) and trophies of a summary, for the short sidebar note. */

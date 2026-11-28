@@ -21,8 +21,8 @@ interface NewRow {
 
 /**
  * "What's new" of an import: the new visible activities by sport, the newest ones, and what every feature module
- * found noteworthy about them (records, trophies, explorer tiles …). Never throws: a failing feature only loses its
- * highlights.
+ * found noteworthy (records, trophies, explorer tiles, health bests …) — every feature is asked, also when the import
+ * brought no activities. Never throws: a failing feature only loses its highlights.
  */
 export function importSummary(
   db: Db,
@@ -72,24 +72,24 @@ export function importSummary(
       place: placeNameAt(r.start_lat, r.start_lon),
     }));
 
+  // also after an import without new activities: health records bring bests and highlights, rings trophies
   const highlights: ImportHighlight[] = [];
-  if (rows.length)
-    for (const f of features) {
-      if (!f.whatsNew) continue;
-      try {
-        const items = f.whatsNew({
-          db,
-          athleteId,
-          workoutIds: rows.map((r) => r.id),
-          importedIds: newWorkoutIds,
-          since,
-          initial,
-        });
-        highlights.push(...items.slice(0, MAX_HIGHLIGHTS_PER_FEATURE).map((h) => ({ ...h, feature: f.name })));
-      } catch (e) {
-        log(`What's new of ${f.name} failed: ${(e as Error).message}`);
-      }
+  for (const f of features) {
+    if (!f.whatsNew) continue;
+    try {
+      const items = f.whatsNew({
+        db,
+        athleteId,
+        workoutIds: rows.map((r) => r.id),
+        importedIds: newWorkoutIds,
+        since,
+        initial,
+      });
+      highlights.push(...items.slice(0, MAX_HIGHLIGHTS_PER_FEATURE).map((h) => ({ ...h, feature: f.name })));
+    } catch (e) {
+      log(`What's new of ${f.name} failed: ${(e as Error).message}`);
     }
+  }
 
   // titles for the activities the highlights point to
   const refIds = [...new Set(highlights.flatMap((h) => (h.workoutId !== null ? [h.workoutId] : [])))];

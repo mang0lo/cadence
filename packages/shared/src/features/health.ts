@@ -22,6 +22,9 @@
  *   GET  /ecg/:id                   EcgDetail
  *   GET  /context?workoutId=        HealthContext
  *   GET  /readiness?day=&days=      ReadinessResponse
+ *   GET  /trends                    HealthTrendsResponse
+ *   GET  /highlights                HealthHighlightsResponse
+ *   GET  /bests                     HealthBestsResponse
  */
 import type { RecordTypeInfo } from '../core';
 import type { HeartMetric } from './health-catalogue';
@@ -755,4 +758,170 @@ export interface ReadinessResponse {
   /** One entry per day, oldest first, ending at `day` (`?days=`, default 90; 0 = none). */
   history: ReadinessTrendDay[];
   model: ReadinessModelInfo;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Trends, highlights and health bests (computed on read)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Measures of the Trends card, in display order. */
+export const HEALTH_TREND_KEYS = [
+  'restingHr',
+  'hrv',
+  'vo2max',
+  'steps',
+  'walkingSpeed',
+  'sleep',
+  'runPace',
+  'runPaceAtHr',
+] as const;
+export type HealthTrendKey = (typeof HEALTH_TREND_KEYS)[number];
+
+export interface HealthTrendMonth {
+  month: string; // 'YYYY-MM'
+  value: number | null;
+  n: number;
+}
+
+export interface HealthTrend {
+  key: HealthTrendKey;
+  /**
+   * Where the values come from: a daily_metrics key (Apple's or the watch's, Settings → My watch), 'sleep' (minutes
+   * asleep per night) or 'runs' (visible runs: speed in m/s).
+   */
+  metric: string;
+  /** Which direction is an improvement. */
+  better: 'up' | 'down';
+  /** Mean of the recent window (default 90 days) and the days (runs) behind it; canonical unit of the metric. */
+  recent: number | null;
+  recentN: number;
+  /** Mean of the baseline window (default 365 days, the recent days included) and the days (runs) behind it. */
+  baseline: number | null;
+  baselineN: number;
+  /** Sample standard deviation of the daily values (per run) of the baseline window. */
+  sd: number | null;
+  /** recent − baseline, and that difference in standard deviations. */
+  diff: number | null;
+  effect: number | null;
+  /** 'up' / 'down' when |effect| reaches `minEffect`, 'stable' below it; null without enough data. */
+  direction: 'up' | 'down' | 'stable' | null;
+  /** Last day of both windows: cumulative metrics (steps) end at the last complete day of their source. */
+  toDay: string;
+  /** Monthly means of the baseline window, oldest first. */
+  months: HealthTrendMonth[];
+  /** runPaceAtHr: the band of average heart rate (bpm) whose runs are compared. */
+  hrBand?: { lo: number; hi: number } | null;
+}
+
+export interface HealthTrendsResponse {
+  /** Latest local day with data (null without any). */
+  asOf: string | null;
+  recentDays: number;
+  baselineDays: number;
+  /** Standard deviations a change needs to count as up or down. */
+  minEffect: number;
+  trends: HealthTrend[];
+}
+
+export type HealthHighlightKind = 'deviation' | 'trend' | 'volume' | 'best';
+
+/**
+ * A significant finding, worded by the web: `message` is the key under health.highlights.messages, `values` holds
+ * its numbers in canonical units (bpm, ms, m/s, minutes, steps, m, s …) and strings (sport, days).
+ */
+export interface HealthHighlight {
+  /** Stable id, e.g. 'deviation:restingHr' or 'volume:run'. */
+  id: string;
+  kind: HealthHighlightKind;
+  /** e.g. 'deviationBelow', 'deviationAbove', 'trendUp', 'trendDown', 'volumeMore', 'volumeLess', 'best'. */
+  message: string;
+  /** The measure: a HealthTrendKey, a HealthBestKey, or the sport of a volume highlight. */
+  key: string;
+  /** daily_metrics key (or 'sleep', 'runs', 'activities') for names and formatting. */
+  metric: string;
+  tone: 'good' | 'bad' | 'neutral';
+  /** Strength (≥ 1 for every highlight that passed its rule); highlights are sorted by it. */
+  score: number;
+  /** Last day the finding covers. */
+  day: string;
+  values: Record<string, number | string | null>;
+}
+
+export interface HealthHighlightsResponse {
+  asOf: string | null;
+  highlights: HealthHighlight[];
+}
+
+/** Health bests, in display order. */
+export const HEALTH_BEST_KEYS = ['restingHr7d', 'hrv7d', 'vo2max', 'stepStreak', 'sleepStreak', 'weightMilestone'] as const;
+export type HealthBestKey = (typeof HEALTH_BEST_KEYS)[number];
+
+export interface HealthBest {
+  key: HealthBestKey;
+  /** daily_metrics key of the values ('sleep' = nights). */
+  metric: string;
+  /**
+   * restingHr7d / hrv7d: the lowest / highest 7-day mean (bpm / ms); vo2max: the highest value; streaks: days in a row;
+   * weightMilestone: the change of the 7-day mean weight from the start weight as a fraction in steps of 5 % (−0.1).
+   */
+  value: number;
+  /** First and last day of the window or streak; the milestone: the day it was first reached. */
+  fromDay: string;
+  day: string;
+  /** Streaks: the daily target (steps; minutes asleep = the sleep goal). */
+  target?: number;
+  /** weightMilestone: the start weight (kg, mean of the first week) and its first day; the change in kg then. */
+  startKg?: number;
+  startDay?: string;
+  changeKg?: number;
+}
+
+export interface HealthBestsResponse {
+  asOf: string | null;
+  bests: HealthBest[];
+}
+
+/** Flat data of an import highlight ("What's new", feature 'health'): a HealthHighlight with its values as `v.<name>`. */
+export type HealthHighlightData = Record<string, string | number | boolean | null>;
+
+export function encodeHealthHighlight(h: HealthHighlight): HealthHighlightData {
+  const data: HealthHighlightData = {
+    id: h.id,
+    kind: h.kind,
+    message: h.message,
+    key: h.key,
+    metric: h.metric,
+    tone: h.tone,
+    score: h.score,
+    day: h.day,
+  };
+  for (const [k, v] of Object.entries(h.values)) data[`v.${k}`] = v;
+  return data;
+}
+
+const HIGHLIGHT_KINDS: readonly string[] = ['deviation', 'trend', 'volume', 'best'];
+const TONES: readonly string[] = ['good', 'bad', 'neutral'];
+
+/** The HealthHighlight of an import highlight's data; null when it is not one (an older or unknown shape). */
+export function decodeHealthHighlight(data: HealthHighlightData): HealthHighlight | null {
+  const str = (k: string) => (typeof data[k] === 'string' ? (data[k] as string) : null);
+  const kind = str('kind');
+  const tone = str('tone');
+  const [id, message, key, metric, day] = [str('id'), str('message'), str('key'), str('metric'), str('day')];
+  if (!kind || !HIGHLIGHT_KINDS.includes(kind) || !tone || !TONES.includes(tone) || !id || !message || !key || !metric || !day)
+    return null;
+  const values: HealthHighlight['values'] = {};
+  for (const [k, v] of Object.entries(data))
+    if (k.startsWith('v.') && (typeof v === 'string' || typeof v === 'number' || v === null)) values[k.slice(2)] = v;
+  return {
+    id,
+    kind: kind as HealthHighlight['kind'],
+    message,
+    key,
+    metric,
+    tone: tone as HealthHighlight['tone'],
+    score: typeof data.score === 'number' ? data.score : 0,
+    day,
+    values,
+  };
 }
