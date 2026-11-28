@@ -4,7 +4,7 @@ export const sleep: Dictionary = {
   en: {
     subtitle: 'Nights, stages and regularity from your watch',
     span: { label: 'Nights shown', n30: '30 nights', n90: '90 nights', n180: '180 nights' },
-    goal: { label: 'Sleep goal', hours: '{hours} h', title: 'Goal {value}' },
+    goal: { label: 'Sleep goal', hours: '{hours} h', title: 'Goal {value}', fromExport: 'from your iPhone sleep schedule' },
     stage: {
       awake: 'Awake',
       rem: 'REM',
@@ -115,7 +115,7 @@ export const sleep: Dictionary = {
   de: {
     subtitle: 'Nächte, Schlafphasen und Regelmäßigkeit deiner Uhr',
     span: { label: 'Angezeigte Nächte', n30: '30 Nächte', n90: '90 Nächte', n180: '180 Nächte' },
-    goal: { label: 'Schlafziel', hours: '{hours} Std.', title: 'Ziel {value}' },
+    goal: { label: 'Schlafziel', hours: '{hours} Std.', title: 'Ziel {value}', fromExport: 'aus deinem iPhone-Schlafplan' },
     stage: {
       awake: 'Wach',
       rem: 'REM',

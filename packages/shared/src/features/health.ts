@@ -41,14 +41,21 @@ export interface HealthMeta {
   ecgCount: number;
   sleepGoalMin: number;
   /**
+   * Where the sleep goal comes from: set on the Sleep page ('custom'), the iPhone's sleep schedule in the export
+   * ('export', HKDataTypeSleepDurationGoal) or the default of 8 h ('default').
+   */
+  sleepGoalSource: SleepGoalSource;
+  /**
    * daily_metrics keys of the heart metrics to show: Apple's or COROS' (Settings → My watch), e.g.
    * 'COROSSleepHRV' instead of 'HKQuantityTypeIdentifierHeartRateVariabilitySDNN'.
    */
   metrics: Record<HeartMetric, string>;
 }
 
+export type SleepGoalSource = 'custom' | 'export' | 'default';
+
 export interface HealthSettings {
-  /** Nightly sleep goal in minutes (default 480). */
+  /** Nightly sleep goal in minutes (default: the export's sleep schedule goal, else 480). */
   sleepGoalMin: number;
 }
 

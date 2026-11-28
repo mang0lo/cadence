@@ -132,6 +132,7 @@ export default function SleepPage() {
                 aria-label={t('health.sleep.goal.label')}
                 size="sm"
               />
+              {meta.data?.sleepGoalSource === 'export' && <span className="font-normal">{t('health.sleep.goal.fromExport')}</span>}
             </label>
           )
         }

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { DEFAULT_HEALTH_SETTINGS, type HealthSettings, type RecordTypeInfo } from '@cadence/shared';
+import { DEFAULT_HEALTH_SETTINGS, type HealthSettings, type RecordTypeInfo, type SleepGoalSource } from '@cadence/shared';
 import { get, type Db } from '../../db/db';
 import { firstRecord, lastRecord } from '../../core/coverage';
 import { getSetting, setSetting } from '../../core/settings';
@@ -110,14 +110,60 @@ export function dataRange(db: Db, athleteId: number): { firstDay: string | null;
 
 const SETTINGS_KEY = 'health.settings';
 
-export function getHealthSettings(db: Db, athleteId: number): HealthSettings {
-  return { ...DEFAULT_HEALTH_SETTINGS, ...getSetting<Partial<HealthSettings>>(db, athleteId, SETTINGS_KEY, {}) };
+/** The sleep goal of the iPhone's sleep schedule, one record per change (Apple writes hours, unit "hr"). */
+export const SLEEP_GOAL_TYPE = 'HKDataTypeSleepDurationGoal';
+
+/** Minutes of a sleep goal record in its exported unit; null outside the goals the Sleep page accepts (3–14 h). */
+export function sleepGoalMinutes(value: number, unit: string | null): number | null {
+  const perUnit =
+    unit === 'hr' || unit === 'h'
+      ? 60
+      : unit === 'min'
+        ? 1
+        : unit === 's'
+          ? 1 / 60
+          : // no unit: the magnitude tells
+            value <= 24
+            ? 60
+            : value <= 1440
+              ? 1
+              : 1 / 60;
+  const min = Math.round(value * perUnit);
+  return min >= 180 && min <= 840 ? min : null;
 }
 
+/** The newest sleep goal of the export's sleep schedule in minutes; null without one. */
+export function exportSleepGoalMin(db: Db, athleteId: number): number | null {
+  const typeId = typeIdByIdentifier(db, SLEEP_GOAL_TYPE);
+  if (typeId === null) return null;
+  const r = get<{ value: number; unit: string | null }>(
+    db,
+    `SELECT r.value, t.unit FROM records r JOIN record_types t ON t.id = r.type_id
+     WHERE r.athlete_id = ? AND r.type_id = ? AND r.value IS NOT NULL ORDER BY r.start_ts DESC LIMIT 1`,
+    [athleteId, typeId],
+  );
+  return r ? sleepGoalMinutes(r.value, r.unit) : null;
+}
+
+/** The sleep goal (minutes) and where it comes from: the athlete's own choice, the export's sleep schedule, the default. */
+export function sleepGoal(db: Db, athleteId: number): { min: number; source: SleepGoalSource } {
+  const own = getSetting<Partial<HealthSettings>>(db, athleteId, SETTINGS_KEY, {}).sleepGoalMin;
+  if (typeof own === 'number') return { min: own, source: 'custom' };
+  const fromExport = exportSleepGoalMin(db, athleteId);
+  return fromExport !== null
+    ? { min: fromExport, source: 'export' }
+    : { min: DEFAULT_HEALTH_SETTINGS.sleepGoalMin, source: 'default' };
+}
+
+export function getHealthSettings(db: Db, athleteId: number): HealthSettings {
+  const own = getSetting<Partial<HealthSettings>>(db, athleteId, SETTINGS_KEY, {});
+  return { ...DEFAULT_HEALTH_SETTINGS, ...own, sleepGoalMin: sleepGoal(db, athleteId).min };
+}
+
+/** Stores the changed keys only, so values the athlete never chose keep following their defaults. */
 export function putHealthSettings(db: Db, athleteId: number, patch: Partial<HealthSettings>): HealthSettings {
-  const next = { ...getHealthSettings(db, athleteId), ...patch };
-  setSetting(db, athleteId, SETTINGS_KEY, next);
-  return next;
+  setSetting(db, athleteId, SETTINGS_KEY, { ...getSetting<Partial<HealthSettings>>(db, athleteId, SETTINGS_KEY, {}), ...patch });
+  return getHealthSettings(db, athleteId);
 }
 
 /** Throws 400 when `from` is after `to`. */

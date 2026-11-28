@@ -14,7 +14,7 @@ import {
 import { all, get, type Db } from '../../db/db';
 import { addDays, nowSec } from '../../lib/time';
 import { NIGHT_COLS, scoredNights, sleepDebtAt, type NightRow } from './sleep';
-import { aggregationOfMetric, dataRange, getHealthSettings } from './util';
+import { aggregationOfMetric, dataRange, getHealthSettings, sleepGoal } from './util';
 
 interface DayRow {
   day: string;
@@ -121,6 +121,7 @@ export function summarizeWindows(
 
 export function buildMeta(db: Db, athleteId: number): HealthMeta {
   const { asOf, firstDay } = dataRange(db, athleteId);
+  const goal = sleepGoal(db, athleteId);
   return {
     asOf,
     firstDay,
@@ -128,7 +129,8 @@ export function buildMeta(db: Db, athleteId: number): HealthMeta {
       get<{ n: number }>(db, `SELECT COUNT(*) AS n FROM health_sleep_nights WHERE athlete_id = ? AND kind = 'night'`, [athleteId])
         ?.n ?? 0,
     ecgCount: get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM ecg_readings WHERE athlete_id = ?', [athleteId])?.n ?? 0,
-    sleepGoalMin: getHealthSettings(db, athleteId).sleepGoalMin,
+    sleepGoalMin: goal.min,
+    sleepGoalSource: goal.source,
     metrics: {
       restingHr: heartMetric(db, athleteId, 'restingHr'),
       hrv: heartMetric(db, athleteId, 'hrv'),
