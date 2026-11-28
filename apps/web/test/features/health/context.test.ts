@@ -51,7 +51,7 @@ describe('Body card rows', () => {
     const night = { asleepS: 25_000 } as SleepNight;
     const c = context({
       before: morning({ night, restingHr: value('within') }),
-      after: morning({ readiness: { score: 40, band: 'normal', reasons: [] } }),
+      after: morning({ readiness: { score: 40, band: 'normal' } }),
     });
     expect(contextRows(c)).toEqual(['readiness', 'night', 'restingHr']);
   });

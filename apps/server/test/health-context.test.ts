@@ -84,7 +84,7 @@ const night = (asleepS: number) => ({ asleepS }) as SleepNight;
 describe('the one-line interpretation', () => {
   it('starts with the readiness band the workout started on', () => {
     for (const band of ['ready', 'normal', 'easy', 'recover'] as const) {
-      const before = morning({ readiness: { score: 50, band, reasons: [] }, night: night(4 * H) });
+      const before = morning({ readiness: { score: 50, band }, night: night(4 * H) });
       expect(contextNotes(before, morning({ pending: true }), 8 * H)).toEqual([`before.${band}`]);
     }
   });
@@ -225,7 +225,7 @@ describe('GET /api/health/context', () => {
     for (const m of [c.before, c.after]) {
       const r = (await fx.getJson<ReadinessResponse>(`/api/health/readiness?day=${m.day}&days=0`)).current!;
       expect(r.score).not.toBeNull();
-      expect(m.readiness).toEqual({ score: r.score, band: r.band, reasons: r.reasons.slice(0, 3) });
+      expect(m.readiness).toEqual({ score: r.score, band: r.band });
     }
 
     // the nights that ended those mornings, with their sleep scores

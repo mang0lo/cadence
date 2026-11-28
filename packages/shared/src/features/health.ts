@@ -561,8 +561,8 @@ export interface HealthContextMorning {
   day: string;
   /** The data does not reach this day yet (e.g. the morning after a workout of today): everything else is empty. */
   pending: boolean;
-  /** Readiness of the day and its main reasons (codes of ReadinessDay.reasons); null without a score. */
-  readiness: { score: number; band: ReadinessBand; reasons: string[] } | null;
+  /** Readiness of the day (the readiness page has its signals); null without a score. */
+  readiness: { score: number; band: ReadinessBand } | null;
   /** The main night that ended this morning, with its sleep score; null when none was recorded. */
   night: SleepNight | null;
   hrv: HealthContextValue | null;

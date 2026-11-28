@@ -25,7 +25,6 @@ import { useT } from '@/lib/i18n';
 import type { ActivityCardProps } from '../../../types';
 import { contextRows, rangeTone, type ContextRow } from '../../lib/context';
 import { useMetricFormat } from '../../lib/metrics';
-import { useReadinessFormat } from '../../lib/readiness';
 import { ReadinessBandBadge } from '../readiness/ReadinessRing';
 
 const ROW_ICON: Record<ContextRow, LucideIcon> = {
@@ -76,21 +75,18 @@ type Side = 'before' | 'after';
 function Cell({ row, side, c }: { row: ContextRow; side: Side; c: HealthContext }) {
   const t = useT();
   const fmt = useFormat();
-  const rf = useReadinessFormat();
   const k = (key: string, vars?: Record<string, string | number>) => t(`health.readiness.activity.${key}`, vars);
   const m: HealthContextMorning = c[side];
   switch (row) {
     case 'readiness': {
       const r = m.readiness;
       if (!r) return missing;
+      // the signals behind it (the day's HRV here is its own value, the score's a 7-day average) are on its page
       return (
-        <>
-          <Link to={`/health/readiness?day=${m.day}`} className={cn('inline-flex flex-wrap items-center gap-1.5', linkClass)}>
-            <span className="font-semibold text-fg tabular">{r.score}</span>
-            <ReadinessBandBadge band={r.band} />
-          </Link>
-          {r.reasons[0] && <div className="mt-1 text-xs text-fg-3">{rf.reason(r.reasons[0])}</div>}
-        </>
+        <Link to={`/health/readiness?day=${m.day}`} className={cn('inline-flex flex-wrap items-center gap-1.5', linkClass)}>
+          <span className="font-semibold text-fg tabular">{r.score}</span>
+          <ReadinessBandBadge band={r.band} />
+        </Link>
       );
     }
     case 'night': {

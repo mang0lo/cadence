@@ -52,8 +52,6 @@ const RECOVERY_RANGE = [1, 120] as const;
 /** The usual recovery: mean of the RECOVERY_DAYS days before the workout, from RECOVERY_MIN of them. */
 const RECOVERY_DAYS = 60;
 const RECOVERY_MIN = 3;
-/** Reasons of the readiness score passed on. */
-const MAX_REASONS = 3;
 
 const round = (v: number, digits: number): number => {
   const f = 10 ** digits;
@@ -204,7 +202,7 @@ export function buildHealthContext(db: Db, athleteId: number, workoutId: number)
     return {
       day: d,
       pending: false,
-      readiness: r.score === null || !r.band ? null : { score: r.score, band: r.band, reasons: r.reasons.slice(0, MAX_REASONS) },
+      readiness: r.score === null || !r.band ? null : { score: r.score, band: r.band },
       night: nights.get(d) ?? null,
       hrv: valueOf(hrvMetric, hrv, d, 'log', HRV_SD_FLOOR),
       restingHr: valueOf(rhrMetric, rhr, d, 'linear', RHR_SD_FLOOR),
