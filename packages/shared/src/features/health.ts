@@ -186,6 +186,113 @@ export interface SleepNight {
   minHr: number | null;
 }
 
+// ---------------------------------------------------------------------------------------------------------------
+// Sleep score, sleep debt and sleep need (model: apps/server/src/features/health/sleep-score.ts)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Parts of the sleep score, in display order. */
+export const SLEEP_SCORE_PARTS = ['duration', 'bedtime', 'interruptions'] as const;
+export type SleepScorePartKey = (typeof SLEEP_SCORE_PARTS)[number];
+
+/** Score bands, best first: a score belongs to the first band whose `min` it reaches. */
+export type SleepScoreBand = 'excellent' | 'good' | 'fair' | 'poor';
+export const SLEEP_SCORE_BANDS: { key: SleepScoreBand; min: number }[] = [
+  { key: 'excellent', min: 85 },
+  { key: 'good', min: 70 },
+  { key: 'fair', min: 50 },
+  { key: 'poor', min: 0 },
+];
+
+export interface SleepScorePart {
+  /** Whole points; the points of the parts add up to the score. */
+  points: number;
+  /**
+   * Most points the part can give: duration 50, bedtime 30, interruptions 20 – or 71 and 29 when the bedtime cannot
+   * be judged (the two other parts re-weighted to 100).
+   */
+  max: number;
+}
+
+export interface SleepScore {
+  /** 0–100, the sum of the parts' points. */
+  score: number;
+  band: SleepScoreBand;
+  /** Time asleep against the sleep goal (seconds). */
+  duration: SleepScorePart & { asleepS: number; goalS: number };
+  /**
+   * Bedtime against the usual one: the median bedtime of the nights before (minutes from local midnight, negative =
+   * before midnight; `deviationMin` ≥ 0). Null when it cannot be judged, see `bedtimeMissing`.
+   */
+  bedtime: (SleepScorePart & { bedtimeMin: number; usualMin: number; deviationMin: number; nights: number }) | null;
+  /** 'untimed': the night has no bed time (COROS reports totals only) · 'baseline': too few nights before it. */
+  bedtimeMissing: 'untimed' | 'baseline' | null;
+  /**
+   * Waking up during the night: awakenings of at least a minute (null when the device reports none, COROS) and the
+   * time awake between falling asleep and the final awakening (seconds; COROS: its reported awake time).
+   */
+  interruptions: SleepScorePart & { awakenings: number | null; awakeS: number };
+}
+
+export interface SleepDebtNight {
+  /** Local day of waking up. */
+  day: string;
+  /** Time asleep in the main night of the day (seconds); null = no night recorded (changes nothing). */
+  asleepS: number | null;
+  /** asleep − goal (+ surplus, − deficit); null without a night. */
+  balanceS: number | null;
+  /** Debt after this night (seconds, ≥ 0). */
+  debtS: number;
+}
+
+export interface SleepDebt {
+  /** Last day of the window. */
+  day: string;
+  goalS: number;
+  /** Debt after the last night of the window (seconds, ≥ 0). */
+  debtS: number;
+  /** Every day of the window, oldest first. */
+  nights: SleepDebtNight[];
+  /** Days of the window with a recorded night. */
+  tracked: number;
+}
+
+export interface SleepNeed {
+  /** Wake-up day of the night the need is for (the day after the debt window). */
+  day: string;
+  /** goal + debt share + training add-on (seconds). */
+  needS: number;
+  goalS: number;
+  /** Share of the debt to catch up in this night (seconds). */
+  debtS: number;
+  /** Add-on after an unusually hard training day before the night (seconds, 0 otherwise). */
+  trainingS: number;
+  /** Relative effort of the training day before the night (null without training). */
+  load: number | null;
+}
+
+/** Parameters of the debt and need model, so the UI can explain it without duplicating numbers. */
+export interface SleepDebtModelInfo {
+  /** Nights the debt is summed over. */
+  windowNights: number;
+  /** Share of a surplus night that pays the debt back, and at most this much per night (seconds). */
+  paybackShare: number;
+  paybackCapS: number;
+  /** Share of the debt added to the need, at most this much (seconds). */
+  needShare: number;
+  needCapS: number;
+  /** Add-on after an unusually hard training day (seconds). */
+  trainingS: number;
+}
+
+export interface SleepDebtResponse {
+  /** Latest local day with health data; null without any data. */
+  asOf: string | null;
+  /** Null when the window has no recorded night. */
+  debt: SleepDebt | null;
+  need: SleepNeed | null;
+  model: SleepDebtModelInfo;
+}
+
 export interface TimedValue {
   ts: number;
   value: number;
