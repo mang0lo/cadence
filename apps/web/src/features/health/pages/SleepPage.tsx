@@ -128,17 +128,21 @@ export default function SleepPage() {
         icon={Moon}
         actions={
           hasSleep && (
-            <label className="flex items-center gap-2 text-xs font-medium text-fg-3">
-              {t('health.sleep.goal.label')}
-              <Select
-                value={String(goalMin)}
-                onChange={(v) => void setGoal(Number(v))}
-                options={goalOptions.map((m) => ({ value: String(m), label: fmt.durationShort(m * 60) }))}
-                aria-label={t('health.sleep.goal.label')}
-                size="sm"
-              />
-              {meta.data?.sleepGoalSource === 'export' && <span className="font-normal">{t('health.sleep.goal.fromExport')}</span>}
-            </label>
+            <>
+              <label className="flex items-center gap-2 text-xs font-medium whitespace-nowrap text-fg-3">
+                {t('health.sleep.goal.label')}
+                <Select
+                  value={String(goalMin)}
+                  onChange={(v) => void setGoal(Number(v))}
+                  options={goalOptions.map((m) => ({ value: String(m), label: fmt.durationShort(m * 60) }))}
+                  aria-label={t('health.sleep.goal.label')}
+                  size="sm"
+                />
+              </label>
+              {meta.data?.sleepGoalSource === 'export' && (
+                <span className="text-xs text-fg-3">{t('health.sleep.goal.fromExport')}</span>
+              )}
+            </>
           )
         }
       >

@@ -52,7 +52,7 @@ export const sleep: Dictionary = {
         daily: 'Score',
         avg7: '7-night avg',
       },
-      table: { score: 'Score', rating: 'Rating' },
+      table: { score: 'Score' },
     },
     debt: {
       title: 'Sleep debt',
@@ -209,7 +209,7 @@ export const sleep: Dictionary = {
         daily: 'Schlafwert',
         avg7: '7-Nächte-Ø',
       },
-      table: { score: 'Schlafwert', rating: 'Bewertung' },
+      table: { score: 'Schlafwert' },
     },
     debt: {
       title: 'Schlafschuld',

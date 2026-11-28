@@ -449,7 +449,6 @@ export function ScoreChart({ nights, selectedDay, onSelect }: ChartProps) {
       columns: [
         { key: 'day', label: t('health.sleep.table.date') },
         { key: 'score', label: t('health.sleep.score.table.score'), numeric: true },
-        { key: 'rating', label: t('health.sleep.score.table.rating') },
         { key: 'duration', label: t('health.sleep.score.parts.duration'), numeric: true },
         { key: 'bedtime', label: t('health.sleep.score.parts.bedtime'), numeric: true },
         { key: 'interruptions', label: t('health.sleep.score.parts.interruptions'), numeric: true },
@@ -457,12 +456,11 @@ export function ScoreChart({ nights, selectedDay, onSelect }: ChartProps) {
       ],
       rows: [...data].reverse().map((p) => {
         const s = p.night.score!;
-        const pts = (part: { points: number; max: number } | null) =>
-          part ? t('health.sleep.score.points', { points: part.points, max: part.max }) : '–';
+        // "42/50": the maximum changes when a night has no bedtime part
+        const pts = (part: { points: number; max: number } | null) => (part ? `${fmt.int(part.points)}/${fmt.int(part.max)}` : '–');
         return {
           day: fmt.day(p.night.day, 'weekdayShort'),
           score: fmt.int(s.score),
-          rating: t(`health.sleep.score.bands.${s.band}`),
           duration: pts(s.duration),
           bedtime: pts(s.bedtime),
           interruptions: pts(s.interruptions),
@@ -480,7 +478,7 @@ export function ScoreChart({ nights, selectedDay, onSelect }: ChartProps) {
       icon={Gauge}
       table={table}
     >
-      <EChart option={option} height={260} ariaLabel={t('health.sleep.score.trend.title')} onReady={onChartClick} />
+      <EChart option={option} height={320} ariaLabel={t('health.sleep.score.trend.title')} onReady={onChartClick} />
     </ChartCard>
   );
 }
