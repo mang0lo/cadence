@@ -139,12 +139,21 @@ const wrapOffset = (m: number) => ((((m + 720) % 1440) + 1440) % 1440) - 720;
 
 /**
  * Median of clock times (minutes from midnight) that may lie on both sides of the wrap at noon (day sleepers): the
- * times are unwrapped around the first one before the median is taken. Null for no times.
+ * times are unwrapped to within 12 h of their circular mean before the median is taken, so neither their order nor
+ * one far-off time (a day sleep after a night shift) moves the result. Null for no times.
  */
 export function clockMedian(times: readonly number[]): number | null {
   if (!times.length) return null;
-  const ref = times[0]!;
-  return wrapOffset(median(times.map((t) => ref + clockDiff(ref, t)))!);
+  let x = 0;
+  let y = 0;
+  for (const t of times) {
+    const a = (t / 1440) * 2 * Math.PI;
+    x += Math.cos(a);
+    y += Math.sin(a);
+  }
+  const ref = (Math.atan2(y, x) / (2 * Math.PI)) * 1440;
+  // whole days only, so the times stay exact
+  return wrapOffset(median(times.map((t) => t + 1440 * Math.round((ref - t) / 1440)))!);
 }
 
 /** Bedtime of a night in minutes from local midnight (negative = before midnight). */

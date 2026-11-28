@@ -95,6 +95,11 @@ describe('sleep score parts', () => {
     // a day sleeper: 11:40, 12:20 and 11:50 → 11:50 (12:20 is −700 minutes from midnight)
     expect(clockMedian([700, -700, 710])).toBe(710);
     expect(clockMedian([-700, 700, 710])).toBe(710);
+    // one day sleep (10:30, after a night shift) among nights at 22:00 and 23:30: 22:45 in any order
+    const shifts = [...Array<number>(7).fill(-120), ...Array<number>(6).fill(-30)];
+    expect(clockMedian([630, ...shifts])).toBe(-75);
+    expect(clockMedian([...shifts, 630])).toBe(-75);
+    expect(clockMedian([660, -60, -50, -40, -70, -30])).toBe(-45);
   });
 
   it('maps scores to bands', () => {
