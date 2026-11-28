@@ -43,7 +43,7 @@ export function PeriodHero({ r }: { r: PeriodReview }) {
   const fmt = useFormat();
   const p = r.previous;
   const a = r.average;
-  const dist = fmt.distanceParts(r.totals.distanceM);
+  const dist = fmt.distanceParts(r.totals.distanceM, 1);
   const elev = fmt.elevationParts(r.totals.elevationM);
   const avg = (text: string) => (a ? t(`consistency.review.average.${r.period}`, { value: text }) : undefined);
   const tile = (label: string, value: string, key: keyof YearTotals, avgText: (v: number) => string, unit?: string): HeroTile => ({
@@ -64,8 +64,8 @@ export function PeriodHero({ r }: { r: PeriodReview }) {
       tiles={[
         tile(t('consistency.year.activities'), fmt.int(r.totals.activities), 'activities', (v) => fmt.num(v, 1)),
         tile(t('consistency.year.activeDays'), fmt.int(r.totals.activeDays), 'activeDays', (v) => fmt.num(v, 1)),
-        tile(t('consistency.review.time'), fmt.durationShort(r.totals.durationS), 'durationS', fmt.durationShort),
-        tile(t('common.distance'), dist.value, 'distanceM', (v) => fmt.distance(v), dist.unit),
+        tile(t('consistency.year.hours'), fmt.num(r.totals.durationS / 3600, 1), 'durationS', fmt.hours, 'h'),
+        tile(t('common.distance'), dist.value, 'distanceM', (v) => fmt.distance(v, 1), dist.unit),
         tile(t('common.elevation'), elev.value, 'elevationM', fmt.elevation, elev.unit),
       ]}
       note={p ? t(`consistency.review.${r.complete ? 'vsPrev' : 'vsPrevSoFar'}.${r.period}`) : t('consistency.review.noPrevious')}
@@ -84,7 +84,7 @@ export function ComparisonCard({ r }: { r: PeriodReview }) {
     { label: t('consistency.year.activities'), key: 'activities', show: fmt.int, avg: (v) => fmt.num(v, 1) },
     { label: t('consistency.year.activeDays'), key: 'activeDays', show: fmt.int, avg: (v) => fmt.num(v, 1) },
     { label: t('consistency.review.time'), key: 'durationS', show: fmt.durationShort },
-    { label: t('common.distance'), key: 'distanceM', show: (v) => fmt.distance(v) },
+    { label: t('common.distance'), key: 'distanceM', show: (v) => fmt.distance(v, 1) },
     { label: t('common.elevation'), key: 'elevationM', show: fmt.elevation },
     { label: t('common.calories'), key: 'energyKcal', show: fmt.energy },
     { label: t('common.effort'), key: 'effort', show: fmt.int },
@@ -140,6 +140,7 @@ export function SportsCard({ r }: { r: PeriodReview }) {
   const { t } = useI18n();
   const fmt = useFormat();
   if (!r.bySport.length) return null;
+  const time = (sec: number) => (sec > 0 ? fmt.durationShort(sec) : '–');
   const max = Math.max(1, ...r.bySport.map((s) => Math.max(s.durationS, s.previous.durationS, s.average.durationS)));
   return (
     <Card className="min-w-0">
@@ -150,9 +151,9 @@ export function SportsCard({ r }: { r: PeriodReview }) {
             <div className="flex min-w-0 flex-wrap items-baseline justify-between gap-x-3">
               <SportBadge sport={s.sport} />
               <div className="text-xs tabular text-fg-2">
-                <span className="text-sm font-semibold text-fg">{fmt.durationShort(s.durationS)}</span>
+                <span className="text-sm font-semibold text-fg">{time(s.durationS)}</span>
                 {s.count > 0 && ` · ${t('common.activities', { count: s.count })}`}
-                {s.distanceM > 0 && ` · ${fmt.distance(s.distanceM)}`}
+                {s.distanceM > 0 && ` · ${fmt.distance(s.distanceM, 1)}`}
               </div>
             </div>
             <div className="mt-1.5 h-2 pl-[26px]">
@@ -164,13 +165,13 @@ export function SportsCard({ r }: { r: PeriodReview }) {
             <div className="mt-1 flex flex-wrap gap-x-4 pl-[26px] text-xs text-fg-3">
               {r.previous && (
                 <span className="inline-flex items-center gap-1">
-                  {t(`consistency.review.colPrev.${r.period}`)}: {fmt.durationShort(s.previous.durationS)}
+                  {t(`consistency.review.colPrev.${r.period}`)}: {time(s.previous.durationS)}
                   <PctDelta cur={s.durationS} prev={s.previous.durationS} />
                 </span>
               )}
               {r.average && (
                 <span className="inline-flex items-center gap-1">
-                  {t(`consistency.review.colAvg.${r.period}`)}: {fmt.durationShort(s.average.durationS)}
+                  {t(`consistency.review.colAvg.${r.period}`)}: {time(s.average.durationS)}
                   <PctDelta cur={s.durationS} prev={s.average.durationS} />
                 </span>
               )}

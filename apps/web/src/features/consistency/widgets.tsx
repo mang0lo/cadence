@@ -48,14 +48,15 @@ function ReviewSummary({ r }: { r: PeriodReview }) {
   const p = r.previous;
   const figures = [
     { label: t('consistency.year.activities'), value: fmt.int(r.totals.activities), cur: r.totals.activities, prev: p?.activities },
-    { label: t('consistency.review.time'), value: fmt.durationShort(r.totals.durationS), cur: r.totals.durationS, prev: p?.durationS },
-    { label: t('common.distance'), value: fmt.distance(r.totals.distanceM), cur: r.totals.distanceM, prev: p?.distanceM },
+    { label: t('consistency.year.hours'), value: fmt.hours(r.totals.durationS), cur: r.totals.durationS, prev: p?.durationS },
+    // a whole number from 100 km (mi) on: the column is narrow
+    { label: t('common.distance'), value: fmt.distance(r.totals.distanceM, fmt.distanceValue(r.totals.distanceM) < 100 ? 1 : 0), cur: r.totals.distanceM, prev: p?.distanceM },
   ];
   return (
     <div className="min-w-0">
       <CardHeader
         title={t(`consistency.widgets.${r.period === 'week' ? 'lastWeek' : 'lastMonth'}`)}
-        subtitle={`${reviewName(t, fmt, r)} · ${fmt.dayRange(r.start, r.end)}`}
+        subtitle={r.period === 'week' ? fmt.dayRange(r.start, r.end) : reviewName(t, fmt, r)}
         icon={History}
         actions={<MoreLink to={reviewPath(r.period, r.key)} label={t('consistency.widgets.openReview')} />}
       />

@@ -36,7 +36,7 @@ function Figure({ label, value, hint }: { label: string; value: string; hint?: R
   return (
     <div className="min-w-0">
       <div className="truncate text-xs font-medium text-fg-3">{label}</div>
-      <div className="mt-0.5 text-2xl font-semibold tracking-tight text-fg">{value}</div>
+      <div className="mt-0.5 text-xl font-semibold tracking-tight text-fg sm:text-2xl">{value}</div>
       {hint && <div className="mt-0.5 text-xs text-fg-3">{hint}</div>}
     </div>
   );
@@ -240,7 +240,7 @@ export function FitnessCard({ r }: { r: PeriodReview }) {
   const items = [
     { label: t('consistency.review.fitness'), key: 'ctl', upIsGood: true },
     { label: t('consistency.review.fatigue'), key: 'atl', upIsGood: null },
-    { label: t('consistency.review.form'), key: 'tsb', upIsGood: true },
+    { label: t('consistency.review.form'), key: 'tsb', upIsGood: null },
   ] as const;
   return (
     <Card className="min-w-0">
@@ -253,8 +253,8 @@ export function FitnessCard({ r }: { r: PeriodReview }) {
             value={x.key === 'tsb' ? fmt.signed(f.end.tsb, 0) : fmt.num(f.end[x.key], 0)}
             hint={
               <span className="inline-flex flex-wrap items-center gap-x-1">
-                {x.key === 'tsb' ? fmt.signed(f.start.tsb, 0) : fmt.num(f.start[x.key], 0)} →
                 <Change d={f.end[x.key] - f.start[x.key]} upIsGood={x.upIsGood} />
+                {t('consistency.review.fromValue', { value: x.key === 'tsb' ? fmt.signed(f.start.tsb, 0) : fmt.num(f.start[x.key], 0) })}
               </span>
             }
           />
@@ -303,13 +303,19 @@ export function HealthCard({ r }: { r: PeriodReview }) {
       value: fmt.num(h.vo2max.value, 1),
       hint: h.vo2max.prev !== null && <Change d={h.vo2max.value - h.vo2max.prev} />,
     });
-  if (h.weightStart !== null && h.weightEnd !== null && h.weightStart !== h.weightEnd)
-    items.push({ label: t('consistency.year.health.weight'), value: fmt.weight(h.weightEnd), hint: `${fmt.weight(h.weightStart)} →` });
+  if (h.weightStart !== null && h.weightEnd !== null) {
+    const d = h.weightEnd - h.weightStart;
+    items.push({
+      label: t('consistency.year.health.weight'),
+      value: fmt.weight(h.weightEnd),
+      hint: d !== 0 && `${d > 0 ? '+' : '−'}${fmt.weight(Math.abs(d))} · ${t('consistency.review.fromValue', { value: fmt.weight(h.weightStart) })}`,
+    });
+  }
   if (!items.length) return null;
   return (
     <Card className="min-w-0">
       <CardHeader title={t('consistency.review.healthTitle')} icon={HeartPulse} />
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-3 lg:grid-cols-2 xl:grid-cols-3">
         {items.map((x) => (
           <Figure key={x.label} label={x.label} value={x.value} hint={x.hint || undefined} />
         ))}
@@ -329,7 +335,7 @@ export function RingsCard({ r, className }: { r: PeriodReview; className?: strin
   return (
     <Card className={cn('min-w-0', className)}>
       <CardHeader title={t('consistency.review.ringsTitle')} />
-      <div className="grid grid-cols-2 gap-x-6 gap-y-4 sm:grid-cols-4">
+      <div className="grid grid-cols-2 gap-x-6 gap-y-4 lg:grid-cols-4">
         <Figure label={t('consistency.year.moveClosed')} value={fmt.int(g.move)} hint={of(g.move)} />
         <Figure label={t('consistency.rings.exercise')} value={fmt.int(g.exercise)} hint={of(g.exercise)} />
         <Figure label={t('consistency.rings.stand')} value={fmt.int(g.stand)} hint={of(g.stand)} />

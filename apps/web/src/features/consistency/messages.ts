@@ -498,6 +498,7 @@ export const messages: Dictionary = {
       fitness: 'Fitness',
       fatigue: 'Fatigue',
       form: 'Form',
+      fromValue: 'from {value}',
       fitnessNote: 'Training load of all sports, as in Progress → Fitness: end of {from} → end of {to}',
       healthTitle: 'Recovery & health',
       healthNote: {
@@ -1022,6 +1023,7 @@ export const messages: Dictionary = {
       fitness: 'Fitness',
       fatigue: 'Ermüdung',
       form: 'Form',
+      fromValue: 'von {value}',
       fitnessNote: 'Trainingsbelastung aller Sportarten wie unter Fortschritt → Fitness: Ende {from} → Ende {to}',
       healthTitle: 'Erholung & Gesundheit',
       healthNote: {
