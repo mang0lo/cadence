@@ -37,9 +37,10 @@ function roundAt(v: number, digits: number, mode: 'nearest' | 'up' | 'down' = 'n
 
 /**
  * A value and its normal range as the card writes them, in display units with `digits` decimals: the range rounded
- * like the value, except that the bound a value outside the range crossed is rounded inwards (low up, high down), so
- * the value never seems to sit on that edge ("51 bpm · below 52–54 bpm" for 51 against 51.2–54.3, not "below 51–54").
- * Where even that leaves them equal (51.6 against 51.7), all three get one more decimal.
+ * like the value ("69 ms · above 52–62 ms" for 69 against 52.2–61.9). Only where that puts a value outside the range on
+ * the edge it crossed is that bound rounded inwards (low up, high down), so the value never seems to sit on it
+ * ("51 bpm · below 52–54 bpm" for 51 against 51.2–54.3, not "below 51–54"); where even that leaves them equal
+ * (51.6 against 51.7), all three get one more decimal.
  */
 export function shownRange(
   value: number,
@@ -47,13 +48,14 @@ export function shownRange(
   status: HealthContextValue['status'],
   digits: number,
 ): { digits: number; value: number; low: number; high: number } {
-  const at = (d: number) => ({
+  const at = (d: number, inwards: boolean) => ({
     digits: d,
     value: roundAt(value, d),
-    low: roundAt(range.low, d, status === 'low' ? 'up' : 'nearest'),
-    high: roundAt(range.high, d, status === 'high' ? 'down' : 'nearest'),
+    low: roundAt(range.low, d, inwards && status === 'low' ? 'up' : 'nearest'),
+    high: roundAt(range.high, d, inwards && status === 'high' ? 'down' : 'nearest'),
   });
-  const shown = at(digits);
-  const onEdge = status === 'low' ? shown.value >= shown.low : status === 'high' && shown.value <= shown.high;
-  return onEdge ? at(digits + 1) : shown;
+  const onEdge = (s: ReturnType<typeof at>) =>
+    status === 'low' ? s.value >= s.low : status === 'high' && s.value <= s.high;
+  const tries = [at(digits, false), at(digits, true), at(digits + 1, false)];
+  return tries.find((s) => !onEdge(s)) ?? at(digits + 1, true);
 }

@@ -82,6 +82,10 @@ describe('a value and its normal range as the card writes them', () => {
   it('rounds the range like the value', () => {
     expect(shownRange(53, range(51.2, 54.3), 'within', 0)).toEqual({ digits: 0, value: 53, low: 51, high: 54 });
     expect(shownRange(57.4, range(52.1, 62.6), 'within', 0)).toEqual({ digits: 0, value: 57, low: 52, high: 63 });
+    // also outside the range, where the value is clear of the bound it crossed: 52.2–61.9 reads 52–62 in both columns
+    expect(shownRange(69, range(52.2, 61.9), 'high', 0)).toEqual({ digits: 0, value: 69, low: 52, high: 62 });
+    expect(shownRange(49, range(51.6, 54.4), 'low', 0)).toEqual({ digits: 0, value: 49, low: 52, high: 54 });
+    expect(shownRange(50, range(51.3, 54.4), 'low', 0)).toEqual({ digits: 0, value: 50, low: 51, high: 54 });
   });
 
   it('rounds the bound a value outside the range crossed inwards, so the value never sits on that edge', () => {
