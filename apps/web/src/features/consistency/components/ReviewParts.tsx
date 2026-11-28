@@ -4,7 +4,7 @@
  */
 import { Link } from 'react-router';
 import { ChevronLeft, ChevronRight, MessageSquareText } from 'lucide-react';
-import { workoutTitle, type PeriodReview, type YearTotals } from '@cadence/shared';
+import { REVIEW_AVERAGE_PERIODS, workoutTitle, type PeriodReview, type YearTotals } from '@cadence/shared';
 import { Card, CardHeader, IconButton, Table, TD, TH, cn } from '@/components/ui';
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -90,6 +90,8 @@ export function ComparisonCard({ r }: { r: PeriodReview }) {
     { label: t('common.effort'), key: 'effort', show: fmt.int },
   ];
   const shown = rows.filter((x) => r.totals[x.key] > 0 || (p?.[x.key] ?? 0) > 0 || (a?.[x.key] ?? 0) > 0);
+  // the data does not reach back over all 4 weeks / 3 months
+  const fewer = !!a && r.averagePeriods < REVIEW_AVERAGE_PERIODS[r.period];
   return (
     <Card className="min-w-0">
       <CardHeader title={t('consistency.review.compareTitle')} />
@@ -127,10 +129,12 @@ export function ComparisonCard({ r }: { r: PeriodReview }) {
           ))}
         </tbody>
       </Table>
-      <p className="mt-3 text-xs text-fg-3">
-        {!r.complete && `${t('consistency.review.soFarNote')} `}
-        {a && r.averagePeriods < (r.period === 'week' ? 4 : 3) && t('consistency.review.avgPeriods', { count: r.averagePeriods })}
-      </p>
+      {(!r.complete || fewer) && (
+        <p className="mt-3 text-xs text-fg-3">
+          {!r.complete && `${t('consistency.review.soFarNote')} `}
+          {fewer && t('consistency.review.avgPeriods', { count: r.averagePeriods })}
+        </p>
+      )}
     </Card>
   );
 }
