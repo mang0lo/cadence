@@ -36,8 +36,10 @@ describe('dashboard widgets', () => {
 
   it('come in the dashboard order', () => {
     expect(dashboardWidgets.map((w) => w.id)).toEqual([
+      'review',
       'weekly-snapshot',
       'readiness',
+      'highlights',
       'fitness',
       'power',
       'streak',
@@ -57,7 +59,9 @@ describe('dashboard widgets', () => {
       fitness: 'progress',
       power: 'progress',
       readiness: 'health',
+      highlights: 'health',
       health: 'health',
+      review: 'consistency',
       streak: 'consistency',
       goals: 'consistency',
       calendar: 'consistency',

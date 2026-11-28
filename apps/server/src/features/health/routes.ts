@@ -4,11 +4,13 @@ import type { DailyMetric, HealthMeta, HealthOverview, HealthSettings, HealthSna
 import { badRequest } from '../../lib/http';
 import { buildMeta, buildOverview, buildSnapshot, dailyMulti } from './overview';
 import { registerBodyRoutes } from './body-routes';
+import { registerContextRoutes } from './context-routes';
 import { registerEcgRoutes } from './ecg-routes';
 import { registerHeartRoutes } from './heart-routes';
 import { registerMetricRoutes } from './metric-routes';
 import { registerReadinessRoutes } from './readiness-routes';
 import { registerSleepRoutes } from './sleep-routes';
+import { registerTrendsRoutes } from './trends-routes';
 import { checkDayOrder, dayParam, getHealthSettings, putHealthSettings } from './util';
 
 const dailyQuery = z.object({
@@ -48,5 +50,7 @@ export default async function healthRoutes(app: FastifyInstance) {
   registerBodyRoutes(app);
   registerMetricRoutes(app);
   registerEcgRoutes(app);
+  registerContextRoutes(app);
   registerReadinessRoutes(app);
+  registerTrendsRoutes(app);
 }

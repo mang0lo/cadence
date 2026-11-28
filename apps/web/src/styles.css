@@ -214,3 +214,38 @@
   scrollbar-width: thin;
   scrollbar-color: var(--surface-3) transparent;
 }
+
+/*
+ * Printing (the week and month review is made for it, e.g. for a coach): the page content only, over as many sheets as
+ * it needs. The app frame — the sidebar and the top bar of narrow windows — is left out, the scrolling content area
+ * grows with its content, and a card is not cut between two sheets when it fits on one. Controls of a page carry
+ * Tailwind's `print:hidden`.
+ */
+@media print {
+  @page {
+    margin: 12mm;
+  }
+  html,
+  body,
+  #root {
+    height: auto;
+  }
+  body {
+    background: #fff;
+  }
+  #root > div > aside,
+  #root > div > div > header:has(~ main) {
+    display: none;
+  }
+  #root div:has(main),
+  #root main {
+    display: block;
+    height: auto;
+    min-height: 0;
+    overflow: visible;
+  }
+  .rounded-card {
+    break-inside: avoid;
+    box-shadow: none;
+  }
+}

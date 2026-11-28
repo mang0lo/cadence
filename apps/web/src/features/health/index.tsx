@@ -1,3 +1,4 @@
+import { lazy } from 'react';
 import { HeartPulse, Moon, Heart, Scale, Database, Activity, BatteryCharging } from 'lucide-react';
 import type { FeatureModule } from '../types';
 import { hasBodyData } from '@/lib/sources';
@@ -35,10 +36,16 @@ const feature: FeatureModule = {
       available: (s) => s.ecgCount > 0,
     },
   ],
+  // readiness, sleep and recovery the mornings before and after an activity, on its page
+  activityCards: [
+    { id: 'body', order: 20, component: () => import('./components/activity/BodyCard').then((m) => m.BodyCard) },
+  ],
   widgets: [
     { id: 'readiness', order: 20, component: () => widgets().then((m) => m.ReadinessWidget) },
+    { id: 'highlights', order: 25, component: () => widgets().then((m) => m.HighlightsWidget) },
     { id: 'health', order: 80, component: () => widgets().then((m) => m.HealthSnapshotCard) },
   ],
+  whatsNew: lazy(() => import('./components/trends/WhatsNewHealth')),
 };
 
 export default feature;

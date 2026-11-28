@@ -1,7 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
-import { Activity, BatteryCharging, ChevronRight, Footprints, HeartPulse, Moon, type LucideIcon } from 'lucide-react';
+import { Activity, BatteryCharging, ChevronRight, Footprints, HeartPulse, Lightbulb, Moon, type LucideIcon } from 'lucide-react';
 import { Link } from 'react-router';
-import type { HealthSnapshot, SnapshotValue } from '@cadence/shared';
+import type { HealthHighlightsResponse, HealthSnapshot, SnapshotValue } from '@cadence/shared';
 import { Card, CardHeader, ProgressBar, Skeleton, cn } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { useFormat } from '@/lib/format';
@@ -10,6 +10,8 @@ import { todayKey } from '@/lib/time';
 import { Spark } from './components/Spark';
 import { useDayLabel } from './components/MetricCard';
 import { ReadinessBandBadge, ReadinessRing, ReasonList } from './components/readiness/ReadinessRing';
+import { HighlightList } from './components/trends/HighlightList';
+import { highlightsSubtitle } from './lib/highlights';
 import { durationParts, useMetricFormat, type ValueParts } from './lib/metrics';
 import { useReadiness } from './lib/readiness';
 
@@ -99,6 +101,35 @@ export function ReadinessCard({ variant = 'widget' }: { variant?: 'widget' | 'ov
 /** "Readiness today" dashboard widget. */
 export function ReadinessWidget() {
   return <ReadinessCard variant="widget" />;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Highlights
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The few significant findings in the health and training data, in plain language; nothing when there are none. */
+export function HighlightsWidget() {
+  const t = useT();
+  const fmt = useFormat();
+  const q = useApi<HealthHighlightsResponse>(['health', 'highlights'], '/health/highlights', undefined, { staleTime: 60_000 });
+  const items = q.data?.highlights ?? [];
+  if (!items.length) return null;
+  return (
+    <Card>
+      <CardHeader
+        title={t('health.highlights.title')}
+        subtitle={highlightsSubtitle(t, (d) => fmt.day(d, 'day'), q.data?.asOf, todayKey())}
+        icon={Lightbulb}
+        actions={
+          <Link to="/health" className="inline-flex items-center gap-0.5 text-xs font-medium text-accent-fg hover:underline">
+            {t('health.widget.all')}
+            <ChevronRight size={14} aria-hidden />
+          </Link>
+        }
+      />
+      <HighlightList items={items} className="-my-2" />
+    </Card>
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -203,6 +234,13 @@ export function HealthSnapshotCard() {
   const sleepPct = sleep ? sleep.value / sleep.goalMin : 0;
   // the notation of the sleep pages, numbers large and units small so "6 Std. 53 Min." fits the narrow dashboard column
   const sleepText = sleep ? fmt.durationShort(sleep.value * 60) : '';
+  // "Score 82 · debt 3.1 h"; the line may only break between the two
+  const scoreLine = sleep
+    ? [
+        ...(sleep.score ? [t('health.widget.sleepScore', { score: sleep.score.score })] : []),
+        ...(sleep.debtS !== null ? [t('health.widget.sleepDebt', { debt: fmt.hours(sleep.debtS) })] : []),
+      ]
+    : [];
 
   return (
     <Card className="@container">
@@ -231,6 +269,16 @@ export function HealthSnapshotCard() {
               <>
                 {dayLabel(sleep.day)}
                 {sleep.efficiency !== null && ` · ${t('health.widget.efficiency', { value: fmt.pct(sleep.efficiency) })}`}
+                {scoreLine.length > 0 && (
+                  <span className="mt-0.5 block font-medium text-fg-2">
+                    {scoreLine.map((part, i) => (
+                      <Fragment key={i}>
+                        {i > 0 && ' · '}
+                        <span className="whitespace-nowrap">{part}</span>
+                      </Fragment>
+                    ))}
+                  </span>
+                )}
               </>
             }
             extra={

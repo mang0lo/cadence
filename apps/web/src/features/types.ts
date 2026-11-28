@@ -1,7 +1,7 @@
 import type { ComponentType } from 'react';
 import type { LucideIcon } from 'lucide-react';
 import type { RouteObject } from 'react-router';
-import type { DataSourcesInfo, ImportHighlight } from '@cadence/shared';
+import type { DataSourcesInfo, ImportHighlight, WorkoutDetail } from '@cadence/shared';
 import type { Dictionary } from '@/lib/i18n';
 
 export type NavGroup = 'training' | 'habits' | 'explore' | 'health' | 'app';
@@ -38,6 +38,8 @@ export interface FeatureModule {
   whatsNew?: ComponentType<WhatsNewProps>;
   /** This feature's dashboard widgets; the dashboard shows the widgets of all features sorted by `order`. */
   widgets?: DashboardWidget[];
+  /** This feature's cards on the activity page; the page shows the cards of all features sorted by `order`. */
+  activityCards?: ActivityCard[];
 }
 
 /**
@@ -57,6 +59,30 @@ export interface DashboardWidget {
   component: () => Promise<ComponentType>;
   /** Shown only when this returns true for the athlete's data (like NavItem.available). */
   available?: (sources: DataSourcesInfo) => boolean;
+}
+
+/**
+ * A card on the activity page, below the activity's own splits, laps, zones and best efforts (two columns on wide
+ * screens). It renders its own <Card> (or null when there is nothing to show) and fetches its own data; the page wraps
+ * it in an error boundary.
+ */
+export interface ActivityCard {
+  /** Unique across features, e.g. 'maps'. */
+  id: string;
+  /** Position among the cards of all features (lower first). */
+  order: number;
+  /**
+   * Loads the component by a dynamic import of the feature's own file, e.g.
+   * `() => import('./widgets').then((m) => m.WorkoutMapsCard)`, so its code stays out of the entry chunk and the
+   * activity page's chunk.
+   */
+  component: () => Promise<ComponentType<ActivityCardProps>>;
+  /** Shown only when this returns true for the activity (e.g. only activities with a route). */
+  available?: (w: WorkoutDetail) => boolean;
+}
+
+export interface ActivityCardProps {
+  w: WorkoutDetail;
 }
 
 export interface WhatsNewProps {

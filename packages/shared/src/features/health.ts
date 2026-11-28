@@ -10,6 +10,7 @@
  *   GET/PUT /settings               HealthSettings
  *   GET  /sleep/nights?fromDay=&toDay=&kind=   SleepNight[]
  *   GET  /sleep/night?day=|id=      SleepNightDetail
+ *   GET  /sleep/debt?day=           SleepDebtResponse
  *   GET  /heart/events?fromDay=&toDay=         HeartEvent[]
  *   GET  /intraday?type=&day=&bucket=          IntradayResponse
  *   GET  /body/blood-pressure?fromDay=&toDay=  BloodPressureReading[]
@@ -19,7 +20,11 @@
  *   GET  /metric/samples?type=&from=&to=&limit=&offset=&order=   Page<MetricSample>
  *   GET  /ecg                       EcgSummary[]
  *   GET  /ecg/:id                   EcgDetail
+ *   GET  /context?workoutId=        HealthContext
  *   GET  /readiness?day=&days=      ReadinessResponse
+ *   GET  /trends                    HealthTrendsResponse
+ *   GET  /highlights                HealthHighlightsResponse
+ *   GET  /bests                     HealthBestsResponse
  */
 import type { RecordTypeInfo } from '../core';
 import type { HeartMetric } from './health-catalogue';
@@ -40,14 +45,21 @@ export interface HealthMeta {
   ecgCount: number;
   sleepGoalMin: number;
   /**
+   * Where the sleep goal comes from: set on the Sleep page ('custom'), the iPhone's sleep schedule in the export
+   * ('export', HKDataTypeSleepDurationGoal) or the default of 8 h ('default').
+   */
+  sleepGoalSource: SleepGoalSource;
+  /**
    * daily_metrics keys of the heart metrics to show: Apple's or COROS' (Settings → My watch), e.g.
    * 'COROSSleepHRV' instead of 'HKQuantityTypeIdentifierHeartRateVariabilitySDNN'.
    */
   metrics: Record<HeartMetric, string>;
 }
 
+export type SleepGoalSource = 'custom' | 'export' | 'default';
+
 export interface HealthSettings {
-  /** Nightly sleep goal in minutes (default 480). */
+  /** Nightly sleep goal in minutes (default: the export's sleep schedule goal, else 480). */
   sleepGoalMin: number;
 }
 
@@ -66,6 +78,7 @@ export const OVERVIEW_METRICS: { key: string; metric: string }[] = [
   { key: 'respiratoryRate', metric: 'HKQuantityTypeIdentifierRespiratoryRate' },
   { key: 'spo2', metric: 'HKQuantityTypeIdentifierOxygenSaturation' },
   { key: 'wristTemp', metric: 'HKQuantityTypeIdentifierAppleSleepingWristTemperature' },
+  { key: 'breathing', metric: 'HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances' },
   { key: 'sleep', metric: 'sleep' },
   { key: 'weight', metric: 'HKQuantityTypeIdentifierBodyMass' },
   { key: 'bodyFat', metric: 'HKQuantityTypeIdentifierBodyFatPercentage' },
@@ -129,8 +142,20 @@ export interface HealthSnapshot {
   restingHr: SnapshotValue | null;
   hrv: SnapshotValue | null;
   steps: SnapshotValue | null;
-  /** Value = asleep minutes of the latest night. */
-  sleep: (SnapshotValue & { inBedS: number; efficiency: number | null; goalMin: number }) | null;
+  /**
+   * Value = asleep minutes of the latest night, with its sleep score, the sleep debt of the 14 nights up to `asOf`
+   * and the sleep need of the night after it (seconds; null when there is too little data).
+   */
+  sleep:
+    | (SnapshotValue & {
+        inBedS: number;
+        efficiency: number | null;
+        goalMin: number;
+        score: SleepScore | null;
+        debtS: number | null;
+        needS: number | null;
+      })
+    | null;
 }
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -184,6 +209,115 @@ export interface SleepNight {
   /** Heart rate while asleep as reported by the device (COROS); Apple nights compute it from samples. */
   avgHr: number | null;
   minHr: number | null;
+  /** Sleep score of a main night with time asleep; null for naps and nights without sleep tracking. */
+  score: SleepScore | null;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sleep score, sleep debt and sleep need (model: apps/server/src/features/health/sleep-score.ts)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Parts of the sleep score, in display order. */
+export const SLEEP_SCORE_PARTS = ['duration', 'bedtime', 'interruptions'] as const;
+export type SleepScorePartKey = (typeof SLEEP_SCORE_PARTS)[number];
+
+/** Score bands, best first: a score belongs to the first band whose `min` it reaches. */
+export type SleepScoreBand = 'excellent' | 'good' | 'fair' | 'poor';
+export const SLEEP_SCORE_BANDS: { key: SleepScoreBand; min: number }[] = [
+  { key: 'excellent', min: 85 },
+  { key: 'good', min: 70 },
+  { key: 'fair', min: 50 },
+  { key: 'poor', min: 0 },
+];
+
+export interface SleepScorePart {
+  /** Whole points; the points of the parts add up to the score. */
+  points: number;
+  /**
+   * Most points the part can give: duration 50, bedtime 30, interruptions 20 – or 71 and 29 when the bedtime cannot
+   * be judged (the two other parts re-weighted to 100).
+   */
+  max: number;
+}
+
+export interface SleepScore {
+  /** 0–100, the sum of the parts' points. */
+  score: number;
+  band: SleepScoreBand;
+  /** Time asleep against the sleep goal (seconds). */
+  duration: SleepScorePart & { asleepS: number; goalS: number };
+  /**
+   * Bedtime against the usual one: the median bedtime of the nights before (minutes from local midnight, negative =
+   * before midnight; `deviationMin` ≥ 0). Null when it cannot be judged, see `bedtimeMissing`.
+   */
+  bedtime: (SleepScorePart & { bedtimeMin: number; usualMin: number; deviationMin: number; nights: number }) | null;
+  /** 'untimed': the night has no bed time (COROS reports totals only) · 'baseline': too few nights before it. */
+  bedtimeMissing: 'untimed' | 'baseline' | null;
+  /**
+   * Waking up during the night: awakenings of at least a minute (null when the device reports none, COROS) and the
+   * time awake between falling asleep and the final awakening (seconds; COROS: its reported awake time).
+   */
+  interruptions: SleepScorePart & { awakenings: number | null; awakeS: number };
+}
+
+export interface SleepDebtNight {
+  /** Local day of waking up. */
+  day: string;
+  /** Time asleep in the main night of the day (seconds); null = no night recorded (changes nothing). */
+  asleepS: number | null;
+  /** asleep − goal (+ surplus, − deficit); null without a night. */
+  balanceS: number | null;
+  /** Debt after this night (seconds, ≥ 0). */
+  debtS: number;
+}
+
+export interface SleepDebt {
+  /** Last day of the window. */
+  day: string;
+  goalS: number;
+  /** Debt after the last night of the window (seconds, ≥ 0). */
+  debtS: number;
+  /** Every day of the window, oldest first. */
+  nights: SleepDebtNight[];
+  /** Days of the window with a recorded night. */
+  tracked: number;
+}
+
+export interface SleepNeed {
+  /** Wake-up day of the night the need is for (the day after the debt window). */
+  day: string;
+  /** goal + debt share + training add-on (seconds). */
+  needS: number;
+  goalS: number;
+  /** Share of the debt to catch up in this night (seconds). */
+  debtS: number;
+  /** Add-on after an unusually hard training day before the night (seconds, 0 otherwise). */
+  trainingS: number;
+  /** Relative effort of the training day before the night (null without training). */
+  load: number | null;
+}
+
+/** Parameters of the debt and need model, so the UI can explain it without duplicating numbers. */
+export interface SleepDebtModelInfo {
+  /** Nights the debt is summed over. */
+  windowNights: number;
+  /** Share of a surplus night that pays the debt back, and at most this much per night (seconds). */
+  paybackShare: number;
+  paybackCapS: number;
+  /** Share of the debt added to the need, at most this much (seconds). */
+  needShare: number;
+  needCapS: number;
+  /** Add-on after an unusually hard training day (seconds). */
+  trainingS: number;
+}
+
+export interface SleepDebtResponse {
+  /** Latest local day with health data; null without any data. */
+  asOf: string | null;
+  /** Null when the window has no recorded night. */
+  debt: SleepDebt | null;
+  need: SleepNeed | null;
+  model: SleepDebtModelInfo;
 }
 
 export interface TimedValue {
@@ -205,6 +339,8 @@ export interface SleepPhysiology {
   spo2: TimedValue[];
   spo2Avg: number | null;
   wristTemp: { value: number; baseline: number | null; delta: number | null } | null;
+  /** Apple Watch's breathing disturbances of the night (HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances). */
+  breathing: number | null;
 }
 
 export interface SleepNightDetail extends SleepNight {
@@ -400,6 +536,97 @@ export interface EcgDetail extends EcgSummary {
 }
 
 // ---------------------------------------------------------------------------------------------------------------
+// Activity context – readiness, sleep and recovery around one workout (apps/server/src/features/health/context.ts)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** HRV or resting heart rate of a morning against the personal normal range of the days before it. */
+export interface HealthContextValue {
+  /** daily_metrics key: Apple's or the watch's own metric (Settings → My watch, like HealthMeta.metrics). */
+  metric: string;
+  /** Local day the value belongs to. */
+  day: string;
+  /** HRV: daily mean SDNN in ms (COROS: its overnight HRV) · resting heart rate: bpm. */
+  value: number;
+  /**
+   * Normal range: mean ± 1 SD of the daily values of the 60 days before (HRV on the ln scale, converted back to ms);
+   * null with fewer than 14 of them.
+   */
+  range: ReadinessRange | null;
+  /** Deviation from the baseline mean in baseline SDs (+ = higher than usual); null without a range. */
+  z: number | null;
+  /**
+   * 'low' / 'high': `value` below `range.low` / above `range.high`, judged on the rounded numbers returned (so |z| is
+   * about 1 or more) · 'within': inside the range or on its edge · null: no range yet.
+   */
+  status: 'low' | 'high' | 'within' | null;
+}
+
+/** The morning before a workout or the one after it. */
+export interface HealthContextMorning {
+  /** Local day of the morning. */
+  day: string;
+  /** The data does not reach this day yet (e.g. the morning after a workout of today): everything else is empty. */
+  pending: boolean;
+  /** Readiness of the day (the readiness page has its signals); null without a score. */
+  readiness: { score: number; band: ReadinessBand } | null;
+  /** The main night that ended this morning, with its sleep score; null when none was recorded. */
+  night: SleepNight | null;
+  hrv: HealthContextValue | null;
+  restingHr: HealthContextValue | null;
+}
+
+/** Apple Watch's cardio recovery: how far the heart rate dropped in the first minute after the workout. */
+export interface HealthContextRecovery {
+  /** Drop in bpm (higher = faster recovery). */
+  value: number;
+  /** Start of the measurement (unix seconds). */
+  ts: number;
+  /** Mean of the recoveries measured in the 60 days before the workout; null with fewer than 3 of them. */
+  usual: number | null;
+  /** Recoveries in that window. */
+  usualCount: number;
+}
+
+/**
+ * Codes of the one-line interpretation, before first: the readiness band the workout started on (without a score: a
+ * night at least an hour short of the sleep goal), then the next morning's HRV and resting heart rate against their
+ * normal range (without them: a short night after the workout).
+ */
+export const HEALTH_CONTEXT_NOTES = [
+  'before.ready',
+  'before.normal',
+  'before.easy',
+  'before.recover',
+  'before.shortNight',
+  'after.strained',
+  'after.hrvLow',
+  'after.restingHrHigh',
+  'after.baseline',
+  'after.hrvBaseline',
+  'after.restingHrBaseline',
+  'after.shortNight',
+] as const;
+export type HealthContextNote = (typeof HEALTH_CONTEXT_NOTES)[number];
+
+export interface HealthContext {
+  workoutId: number;
+  /**
+   * The morning of the workout's local day: its readiness, the night that ended it, HRV and resting heart rate. For
+   * a workout in the small hours before that day's night began, the morning of the day before.
+   */
+  before: HealthContextMorning;
+  /** The morning after: the night after the workout and the next day's readiness, HRV and resting heart rate. */
+  after: HealthContextMorning;
+  /** Apple's one-minute heart rate recovery recorded right after the workout (within 15 minutes); null without one. */
+  recovery: HealthContextRecovery | null;
+  /** The sleep goal (seconds) the nights are compared with. */
+  sleepGoalS: number;
+  notes: HealthContextNote[];
+  /** False without a night or a readiness score on either side: the activity page shows no card then. */
+  available: boolean;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
 // Readiness – daily estimate of how recovered the athlete is (model: apps/server/src/features/health/readiness.ts)
 // ---------------------------------------------------------------------------------------------------------------
 
@@ -531,4 +758,170 @@ export interface ReadinessResponse {
   /** One entry per day, oldest first, ending at `day` (`?days=`, default 90; 0 = none). */
   history: ReadinessTrendDay[];
   model: ReadinessModelInfo;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Trends, highlights and health bests (computed on read)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** Measures of the Trends card, in display order. */
+export const HEALTH_TREND_KEYS = [
+  'restingHr',
+  'hrv',
+  'vo2max',
+  'steps',
+  'walkingSpeed',
+  'sleep',
+  'runPace',
+  'runPaceAtHr',
+] as const;
+export type HealthTrendKey = (typeof HEALTH_TREND_KEYS)[number];
+
+export interface HealthTrendMonth {
+  month: string; // 'YYYY-MM'
+  value: number | null;
+  n: number;
+}
+
+export interface HealthTrend {
+  key: HealthTrendKey;
+  /**
+   * Where the values come from: a daily_metrics key (Apple's or the watch's, Settings → My watch), 'sleep' (minutes
+   * asleep per night) or 'runs' (visible runs: speed in m/s).
+   */
+  metric: string;
+  /** Which direction is an improvement. */
+  better: 'up' | 'down';
+  /** Mean of the recent window (default 90 days) and the days (runs) behind it; canonical unit of the metric. */
+  recent: number | null;
+  recentN: number;
+  /** Mean of the baseline window (default 365 days, the recent days included) and the days (runs) behind it. */
+  baseline: number | null;
+  baselineN: number;
+  /** Sample standard deviation of the daily values (per run) of the baseline window. */
+  sd: number | null;
+  /** recent − baseline, and that difference in standard deviations. */
+  diff: number | null;
+  effect: number | null;
+  /** 'up' / 'down' when |effect| reaches `minEffect`, 'stable' below it; null without enough data. */
+  direction: 'up' | 'down' | 'stable' | null;
+  /** Last day of both windows: cumulative metrics (steps) end at the last complete day of their source. */
+  toDay: string;
+  /** Monthly means of the baseline window, oldest first. */
+  months: HealthTrendMonth[];
+  /** runPaceAtHr: the band of average heart rate (bpm) whose runs are compared. */
+  hrBand?: { lo: number; hi: number } | null;
+}
+
+export interface HealthTrendsResponse {
+  /** Latest local day with data (null without any). */
+  asOf: string | null;
+  recentDays: number;
+  baselineDays: number;
+  /** Standard deviations a change needs to count as up or down. */
+  minEffect: number;
+  trends: HealthTrend[];
+}
+
+export type HealthHighlightKind = 'deviation' | 'trend' | 'volume' | 'best';
+
+/**
+ * A significant finding, worded by the web: `message` is the key under health.highlights.messages, `values` holds
+ * its numbers in canonical units (bpm, ms, m/s, minutes, steps, m, s …) and strings (sport, days).
+ */
+export interface HealthHighlight {
+  /** Stable id, e.g. 'deviation:restingHr' or 'volume:run'. */
+  id: string;
+  kind: HealthHighlightKind;
+  /** e.g. 'deviationBelow', 'deviationAbove', 'trendUp', 'trendDown', 'volumeMore', 'volumeLess', 'best'. */
+  message: string;
+  /** The measure: a HealthTrendKey, a HealthBestKey, or the sport of a volume highlight. */
+  key: string;
+  /** daily_metrics key (or 'sleep', 'runs', 'activities') for names and formatting. */
+  metric: string;
+  tone: 'good' | 'bad' | 'neutral';
+  /** Strength (≥ 1 for every highlight that passed its rule); highlights are sorted by it. */
+  score: number;
+  /** Last day the finding covers. */
+  day: string;
+  values: Record<string, number | string | null>;
+}
+
+export interface HealthHighlightsResponse {
+  asOf: string | null;
+  highlights: HealthHighlight[];
+}
+
+/** Health bests, in display order. */
+export const HEALTH_BEST_KEYS = ['restingHr7d', 'hrv7d', 'vo2max', 'stepStreak', 'sleepStreak', 'weightMilestone'] as const;
+export type HealthBestKey = (typeof HEALTH_BEST_KEYS)[number];
+
+export interface HealthBest {
+  key: HealthBestKey;
+  /** daily_metrics key of the values ('sleep' = nights). */
+  metric: string;
+  /**
+   * restingHr7d / hrv7d: the lowest / highest 7-day mean (bpm / ms); vo2max: the highest value; streaks: days in a row;
+   * weightMilestone: the change of the 7-day mean weight from the start weight as a fraction in steps of 5 % (−0.1).
+   */
+  value: number;
+  /** First and last day of the window or streak; the milestone: the day it was first reached. */
+  fromDay: string;
+  day: string;
+  /** Streaks: the daily target (steps; minutes asleep = the sleep goal). */
+  target?: number;
+  /** weightMilestone: the start weight (kg, mean of the first week) and its first day; the change in kg then. */
+  startKg?: number;
+  startDay?: string;
+  changeKg?: number;
+}
+
+export interface HealthBestsResponse {
+  asOf: string | null;
+  bests: HealthBest[];
+}
+
+/** Flat data of an import highlight ("What's new", feature 'health'): a HealthHighlight with its values as `v.<name>`. */
+export type HealthHighlightData = Record<string, string | number | boolean | null>;
+
+export function encodeHealthHighlight(h: HealthHighlight): HealthHighlightData {
+  const data: HealthHighlightData = {
+    id: h.id,
+    kind: h.kind,
+    message: h.message,
+    key: h.key,
+    metric: h.metric,
+    tone: h.tone,
+    score: h.score,
+    day: h.day,
+  };
+  for (const [k, v] of Object.entries(h.values)) data[`v.${k}`] = v;
+  return data;
+}
+
+const HIGHLIGHT_KINDS: readonly string[] = ['deviation', 'trend', 'volume', 'best'];
+const TONES: readonly string[] = ['good', 'bad', 'neutral'];
+
+/** The HealthHighlight of an import highlight's data; null when it is not one (an older or unknown shape). */
+export function decodeHealthHighlight(data: HealthHighlightData): HealthHighlight | null {
+  const str = (k: string) => (typeof data[k] === 'string' ? (data[k] as string) : null);
+  const kind = str('kind');
+  const tone = str('tone');
+  const [id, message, key, metric, day] = [str('id'), str('message'), str('key'), str('metric'), str('day')];
+  if (!kind || !HIGHLIGHT_KINDS.includes(kind) || !tone || !TONES.includes(tone) || !id || !message || !key || !metric || !day)
+    return null;
+  const values: HealthHighlight['values'] = {};
+  for (const [k, v] of Object.entries(data))
+    if (k.startsWith('v.') && (typeof v === 'string' || typeof v === 'number' || v === null)) values[k.slice(2)] = v;
+  return {
+    id,
+    kind: kind as HealthHighlight['kind'],
+    message,
+    key,
+    metric,
+    tone: tone as HealthHighlight['tone'],
+    score: typeof data.score === 'number' ? data.score : 0,
+    day,
+    values,
+  };
 }

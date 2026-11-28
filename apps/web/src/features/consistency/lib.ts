@@ -5,17 +5,21 @@ import {
   M_PER_KM,
   M_PER_MI,
   goalMetricsFor,
+  reviewKeyOf,
   type CalendarDay,
   type GoalInput,
   type GoalMetric,
   type GoalPeriod,
   type GoalWithProgress,
+  type PeriodDay,
+  type PeriodReview,
+  type ReviewPeriod,
   type YearReview,
 } from '@cadence/shared';
 import type { Formatter } from '@/lib/format';
 import type { Lang, TFunction } from '@/lib/i18n';
 import { sportLabel } from '@/lib/sports';
-import { addDays, diffDays } from '@/lib/time';
+import { addDays, diffDays, weekday } from '@/lib/time';
 
 export type CalendarMetric = 'minutes' | 'distance' | 'activities' | 'effort' | 'move';
 export const CALENDAR_METRICS: CalendarMetric[] = ['minutes', 'distance', 'activities', 'effort', 'move'];
@@ -368,3 +372,45 @@ export const RING_COLORS = {
 
 export type Ring = 'move' | 'exercise' | 'stand';
 export const RINGS: Ring[] = ['move', 'exercise', 'stand'];
+
+// ---------------------------------------------------------------------------
+// Week and month in review
+// ---------------------------------------------------------------------------
+
+/**
+ * The look-back cards the dashboard shows today: last week on the first day of the athlete's week (Monday, or Sunday
+ * for Sunday weeks), last month on the 1st.
+ */
+export function reviewCardsFor(today: string, weekStart: 0 | 1): ReviewPeriod[] {
+  const out: ReviewPeriod[] = [];
+  if (weekday(today) === weekStart) out.push('week');
+  if (today.endsWith('-01')) out.push('month');
+  return out;
+}
+
+/** Key of the period that ended yesterday: the one a "last week" / "last month" card stands for. */
+export const justEndedKey = (period: ReviewPeriod, today: string, weekStart: 0 | 1): string =>
+  reviewKeyOf(period, addDays(today, -1), weekStart);
+
+/** Page of a review; without a key the latest finished period. */
+export const reviewPath = (period: ReviewPeriod, key?: string | null): string =>
+  key ? `/review/${period}/${key}` : `/review/${period}`;
+
+/** "Week 47" / "November 2026". */
+export function reviewName(t: TFunction, fmt: Formatter, r: Pick<PeriodReview, 'period' | 'key' | 'start'>): string {
+  return r.period === 'week' ? t('consistency.review.weekName', { week: Number(r.key.slice(6)) }) : fmt.day(r.start, 'month');
+}
+
+/** The days the page lists: every day of a week, the active days of a month. */
+export function shownReviewDays(r: Pick<PeriodReview, 'period' | 'days'>): PeriodDay[] {
+  return r.period === 'week' ? r.days : r.days.filter((d) => d.workouts.length > 0);
+}
+
+/**
+ * The period to show when the page switches between week and month: the month of the week's fourth day, the week of
+ * the month's last day — neither later than the data (`asOf`), so the period has started.
+ */
+export function switchedReviewKey(r: Pick<PeriodReview, 'period' | 'start' | 'end' | 'asOf' | 'weekStart'>, to: ReviewPeriod): string {
+  const day = r.period === 'week' ? addDays(r.start, 3) : r.end;
+  return reviewKeyOf(to, day < r.asOf ? day : r.asOf, r.weekStart);
+}

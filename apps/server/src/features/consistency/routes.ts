@@ -1,4 +1,4 @@
-/** /api/consistency — streaks, calendar, goals, trophies and year in review. */
+/** /api/consistency — streaks, calendar, goals, trophies, week / month and year in review. */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -10,6 +10,7 @@ import {
   type Goal,
   type GoalCheckResult,
   type GoalsResponse,
+  type PeriodReview,
   type PunchcardResponse,
   type StreakSummary,
   type TrophiesResponse,
@@ -22,6 +23,7 @@ import { DAY_RE, daysBetween, plusDays, weekStartOf } from './days';
 import { isFeasible, metricFits, PERIOD_DAYS_MAX } from './goals';
 import { createGoal, deleteGoal, getGoal, goalsResponse, setGoalCheck, updateGoal } from './goals-service';
 import { calendar, dayDetail, getPrefs, overview, punchcard, setPrefs, streakSummary } from './overview';
+import { periodReview } from './review';
 import { trophiesResponse } from './trophies';
 import { yearReview } from './year';
 
@@ -48,6 +50,13 @@ const calendarQuery = z
   });
 
 const punchcardQuery = z.object({ year: z.union([year, z.literal('all')]).optional() });
+
+const reviewQuery = z.object({
+  period: z.enum(['week', 'month']).default('week'),
+  /** 'YYYY-Www' or 'YYYY-MM' (see reviewKeyOf); checked against the period by the review. */
+  key: z.string().regex(/^\d{4}-(W\d{2}|\d{2})$/, 'Expected YYYY-Www or YYYY-MM').optional(),
+  today: day.optional(),
+});
 
 const goalFields = z.object({
   period: z.enum(['day', 'week', 'month', 'year']),
@@ -179,6 +188,12 @@ export default async function consistencyRoutes(app: FastifyInstance) {
     const p = z.object({ year }).parse(req.params);
     const q = todayQuery.parse(req.query);
     return yearReview(app.db, req.athleteId, p.year, q.today);
+  });
+
+  /** A week ('YYYY-Www') or month ('YYYY-MM') in review; without a key the latest finished one. */
+  app.get('/review', async (req): Promise<PeriodReview> => {
+    const q = reviewQuery.parse(req.query);
+    return periodReview(app.db, req.athleteId, q.period, q.key, q.today);
   });
 
   /** The year the year-in-review page opens with (the latest year with data). */

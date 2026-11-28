@@ -3,6 +3,7 @@ import { z } from 'zod';
 import {
   SLEEP_STAGE_CODES,
   mean,
+  type SleepDebtResponse,
   type SleepNight,
   type SleepNightDetail,
   type SleepPhysiology,
@@ -12,8 +13,9 @@ import {
 import { all, get, type Db } from '../../db/db';
 import { notFound } from '../../lib/http';
 import { addDays } from '../../lib/time';
-import { NIGHT_COLS, toNight, type NightRow } from './sleep';
-import { checkDayOrder, dayParam, typeIdByIdentifier } from './util';
+import { NIGHT_COLS, scoredNights, sleepDebtAt, type NightRow } from './sleep';
+import { sleepDebtModelInfo } from './sleep-score';
+import { checkDayOrder, dataRange, dayParam, typeIdByIdentifier } from './util';
 
 const nightsQuery = z.object({
   fromDay: dayParam.optional(),
@@ -25,6 +27,8 @@ const nightQuery = z.object({
   day: dayParam.optional(),
   id: z.coerce.number().int().positive().optional(),
 });
+
+const debtQuery = z.object({ day: dayParam.optional() });
 
 /** More samples than this are reduced to bucket means so the chart payload stays small. */
 const MAX_POINTS = 360;
@@ -70,6 +74,24 @@ const HRV = 'HKQuantityTypeIdentifierHeartRateVariabilitySDNN';
 const RESP = 'HKQuantityTypeIdentifierRespiratoryRate';
 const SPO2 = 'HKQuantityTypeIdentifierOxygenSaturation';
 const WRIST = 'HKQuantityTypeIdentifierAppleSleepingWristTemperature';
+const BREATHING = 'HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances';
+
+/**
+ * Mean of the samples of a type that belong to a night: starting at most `leadS` before going to bed (one sample may
+ * span the night, like the wrist temperature) or up to `lagS` after waking up, and not ending before bedtime.
+ */
+function nightValue(db: Db, athleteId: number, identifier: string, n: SleepNight, leadS: number, lagS: number): number | null {
+  const typeId = typeIdByIdentifier(db, identifier);
+  if (typeId === null) return null;
+  return (
+    get<{ v: number | null }>(
+      db,
+      `SELECT AVG(value) AS v FROM records
+       WHERE athlete_id = ? AND type_id = ? AND start_ts >= ? AND start_ts <= ? AND end_ts >= ? AND value IS NOT NULL`,
+      [athleteId, typeId, n.bedTs - leadS, n.wakeTs + lagS, n.bedTs],
+    )?.v ?? null
+  );
+}
 
 export function sleepPhysiology(db: Db, athleteId: number, n: SleepNight): SleepPhysiology {
   const lo = n.bedTs;
@@ -125,6 +147,8 @@ export function sleepPhysiology(db: Db, athleteId: number, n: SleepNight): Sleep
     spo2,
     spo2Avg: mean(spo2.map((p) => p.value)),
     wristTemp,
+    // one value per night, written for the whole night or when it ends
+    breathing: n.timed ? nightValue(db, athleteId, BREATHING, n, 12 * 3600, 2 * 3600) : null,
   };
 }
 
@@ -154,7 +178,7 @@ export function registerSleepRoutes(app: FastifyInstance): void {
        ORDER BY day, bed_ts`,
       [req.athleteId, q.fromDay ?? '0000-00-00', q.toDay ?? '9999-12-31', q.kind, q.kind],
     );
-    return rows.map(toNight);
+    return scoredNights(app.db, req.athleteId, rows);
   });
 
   // One night with its hypnogram segments and the physiology recorded during it
@@ -183,7 +207,16 @@ export function registerSleepRoutes(app: FastifyInstance): void {
       );
     }
     if (!row) throw notFound('Sleep night');
-    const night = toNight(row);
+    const night = scoredNights(app.db, req.athleteId, [row])[0]!;
     return { ...night, segments: segmentsOf(row.segments, night.bedTs), physiology: sleepPhysiology(app.db, req.athleteId, night) };
+  });
+
+  // Sleep debt of the 14 nights up to a day (default: the latest day with data) and the need of the night after it
+  app.get('/sleep/debt', async (req): Promise<SleepDebtResponse> => {
+    const q = debtQuery.parse(req.query);
+    const { asOf } = dataRange(app.db, req.athleteId);
+    const day = q.day ?? asOf;
+    const { debt, need } = day ? sleepDebtAt(app.db, req.athleteId, day) : { debt: null, need: null };
+    return { asOf, debt, need, model: sleepDebtModelInfo() };
   });
 }

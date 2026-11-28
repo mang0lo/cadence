@@ -1,3 +1,4 @@
+import type { DayValue, SleepDebt, SleepNeed, SleepNight, SleepScore } from '@cadence/shared';
 import { all, run, tx, type Db } from '../../db/db';
 import { SLEEP_TYPE } from '../../import/hk';
 import { getSetting, getSettings, setSetting } from '../../core/settings';
@@ -6,7 +7,8 @@ import { addDays, dayString, parseDay } from '../../lib/time';
 import { tzOffsetMinutes } from '../../lib/tz';
 import type { DeriveChanges, DeriveStep } from '../types';
 import { buildSleepNights, type BuiltSleep, type RawSleepRecord } from './sleep-builder';
-import { localDayRange, typeIdByIdentifier } from './util';
+import { BEDTIME_DAYS, DEBT_NIGHTS, scoreNights, sleepDebt, sleepNeed } from './sleep-score';
+import { getHealthSettings, localDayRange, typeIdByIdentifier } from './util';
 
 interface SleepRecordRow {
   start_ts: number;
@@ -260,7 +262,7 @@ export interface NightRow {
 export const NIGHT_COLS = `id, day, kind, bed_ts, wake_ts, tz_bed_min, tz_wake_min, onset_ts, final_ts, in_bed_s, asleep_s,
   core_s, deep_s, rem_s, unspec_s, awake_s, awakenings, latency_s, efficiency, staged, source, timed, avg_hr, min_hr`;
 
-export function toNight(r: NightRow) {
+export function toNight(r: NightRow, score: SleepScore | null = null): SleepNight {
   return {
     id: r.id,
     day: r.day,
@@ -286,5 +288,59 @@ export function toNight(r: NightRow) {
     timed: r.timed !== 0,
     avgHr: r.avg_hr,
     minHr: r.min_hr,
+    score,
   };
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Sleep score, debt and need (model: sleep-score.ts)
+// ---------------------------------------------------------------------------------------------------------------
+
+/** The athlete's sleep goal in seconds. */
+export const sleepGoalS = (db: Db, athleteId: number): number => getHealthSettings(db, athleteId).sleepGoalMin * 60;
+
+/**
+ * Nights of the given rows with their sleep scores (naps and nights without time asleep: null). The usual bedtime of
+ * each night comes from the main nights of the BEDTIME_DAYS days before it, which are loaded here.
+ */
+export function scoredNights(db: Db, athleteId: number, rows: NightRow[], goalS = sleepGoalS(db, athleteId)): SleepNight[] {
+  if (!rows.length) return [];
+  let lo = rows[0]!.day;
+  let hi = lo;
+  for (const r of rows) {
+    if (r.day < lo) lo = r.day;
+    if (r.day > hi) hi = r.day;
+  }
+  const context = all<NightRow>(
+    db,
+    `SELECT ${NIGHT_COLS} FROM health_sleep_nights WHERE athlete_id = ? AND kind = 'night' AND day >= ? AND day <= ?`,
+    [athleteId, addDays(lo, -BEDTIME_DAYS), hi],
+  );
+  const byId = new Map<number, SleepNight>();
+  for (const r of context) byId.set(r.id, toNight(r));
+  for (const r of rows) byId.set(r.id, toNight(r));
+  const scores = scoreNights([...byId.values()], goalS);
+  return rows.map((r) => toNight(r, scores.get(byId.get(r.id)!) ?? null));
+}
+
+/**
+ * Sleep debt of the DEBT_NIGHTS nights up to `day` and the need of the night after it; both null when the window has
+ * no recorded night. The training add-on reads the relative effort per day (hidden and duplicate workouts excluded).
+ */
+export function sleepDebtAt(db: Db, athleteId: number, day: string): { debt: SleepDebt | null; need: SleepNeed | null } {
+  const nights = all<{ day: string; asleepS: number }>(
+    db,
+    `SELECT day, asleep_s AS asleepS FROM health_sleep_nights
+     WHERE athlete_id = ? AND kind = 'night' AND asleep_s > 0 AND day >= ? AND day <= ?`,
+    [athleteId, addDays(day, -(DEBT_NIGHTS - 1)), day],
+  );
+  const debt = sleepDebt(nights, sleepGoalS(db, athleteId), day);
+  if (!debt) return { debt: null, need: null };
+  // isHardDay compares the day with the 90 days before it
+  const loads = all<DayValue>(
+    db,
+    'SELECT day, SUM(effort) AS value FROM daily_activity WHERE athlete_id = ? AND day >= ? AND day <= ? GROUP BY day',
+    [athleteId, addDays(day, -91), day],
+  );
+  return { debt, need: sleepNeed(debt, loads) };
 }

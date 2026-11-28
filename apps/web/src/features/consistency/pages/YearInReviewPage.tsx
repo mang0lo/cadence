@@ -1,6 +1,7 @@
 import { Link, useNavigate, useParams } from 'react-router';
 import {
   CalendarCheck,
+  CalendarRange,
   Clock,
   Flag,
   Flame,
@@ -19,7 +20,7 @@ import { useI18n } from '@/lib/i18n';
 import { useSettings } from '@/lib/settings';
 import { SportIcon } from '@/lib/sports';
 import { useYearReview } from '../api';
-import { reviewWeeks } from '../lib';
+import { reviewPath, reviewWeeks } from '../lib';
 import { NoActivities } from '../components/AsOfNote';
 import { achievementIcon, Medallion } from '../components/Medallion';
 import { achievementTitle } from '../components/TrophyParts';
@@ -143,6 +144,33 @@ function Health({ r }: { r: YearReview }) {
   );
 }
 
+/** Links to the review of every month of the year the data covers (with its number of activities). */
+function MonthReviews({ r }: { r: YearReview }) {
+  const { t } = useI18n();
+  const fmt = useFormat();
+  const names = fmt.monthNames('short');
+  const from = r.firstDay && r.firstDay.slice(0, 7) > `${r.year}-01` ? r.firstDay.slice(0, 7) : `${r.year}-01`;
+  const to = r.asOf.slice(0, 7) < `${r.year}-12` ? r.asOf.slice(0, 7) : `${r.year}-12`;
+  const months = r.months.filter((m) => m.month >= from && m.month <= to);
+  if (!months.length) return null;
+  return (
+    <Section title={t('consistency.review.monthsTitle')} icon={CalendarRange} className="print:hidden">
+      <div className="flex flex-wrap gap-2">
+        {months.map((m) => (
+          <Link
+            key={m.month}
+            to={reviewPath('month', m.month)}
+            className="rounded-control border border-border px-2.5 py-1 text-xs font-medium text-fg-2 hover:bg-surface-2 hover:text-fg"
+          >
+            {names[Number(m.month.slice(5)) - 1]}
+            {m.count > 0 && <span className="ml-1.5 tabular text-fg-3">{fmt.int(m.count)}</span>}
+          </Link>
+        ))}
+      </div>
+    </Section>
+  );
+}
+
 function Comparison({ r }: { r: YearReview }) {
   const { t } = useI18n();
   const fmt = useFormat();
@@ -212,10 +240,11 @@ function Review({ r }: { r: YearReview }) {
     <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,1fr)]">
         <Section title={t('consistency.year.bySport')} icon={Sparkles}>
-          <SportBars r={r} />
+          <SportBars sports={r.bySport} />
         </Section>
         <MonthsChart r={r} />
       </div>
+      <MonthReviews r={r} />
 
       {highlights.length > 0 && (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">

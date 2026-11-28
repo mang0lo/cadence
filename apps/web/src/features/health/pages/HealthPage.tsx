@@ -21,6 +21,7 @@ import {
   Sun,
   Thermometer,
   Timer,
+  Waves,
   Wind,
   type LucideIcon,
 } from 'lucide-react';
@@ -31,6 +32,8 @@ import { useApi } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import { MetricCard, MetricCardSkeleton } from '../components/MetricCard';
+import { BestsCard } from '../components/trends/BestsCard';
+import { TrendsCard } from '../components/trends/TrendsCard';
 import { useMetricFormat } from '../lib/metrics';
 import { hasBodyData, useDataSources } from '@/lib/sources';
 import { ReadinessCard } from '../widgets';
@@ -55,6 +58,7 @@ const CARDS: Record<string, CardDef> = {
   respiratoryRate: { icon: Wind, to: explorer, catalogue: same },
   spo2: { icon: Droplets, to: explorer, catalogue: same },
   wristTemp: { icon: Thermometer, to: explorer, catalogue: same },
+  breathing: { icon: Waves, to: explorer, catalogue: same },
   weight: { icon: Scale, to: () => '/health/body', catalogue: same },
   bodyFat: { icon: Percent, to: () => '/health/body', catalogue: same },
   steps: { icon: Footprints, to: explorer, catalogue: same },
@@ -73,7 +77,7 @@ const CARDS: Record<string, CardDef> = {
 
 const GROUPS: { key: string; keys: string[] }[] = [
   { key: 'heart', keys: ['restingHr', 'hrv', 'walkingHr', 'vo2max'] },
-  { key: 'sleepVitals', keys: ['sleep', 'respiratoryRate', 'spo2', 'wristTemp'] },
+  { key: 'sleepVitals', keys: ['sleep', 'respiratoryRate', 'spo2', 'wristTemp', 'breathing'] },
   { key: 'body', keys: ['weight', 'bodyFat'] },
   {
     key: 'training',
@@ -187,6 +191,13 @@ export default function HealthPage() {
             </Section>
           );
         })}
+
+      {q.data && q.data.cards.length > 0 && (
+        <section className="mb-7 grid items-start gap-4 xl:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+          <TrendsCard />
+          <BestsCard />
+        </section>
+      )}
     </Page>
   );
 }

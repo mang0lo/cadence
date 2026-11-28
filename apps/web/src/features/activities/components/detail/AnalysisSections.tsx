@@ -1,13 +1,14 @@
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Layers } from 'lucide-react';
 import { sportInfo, type ActivityAnalysis, type WorkoutDetail } from '@cadence/shared';
 import { Card, CardHeader, ErrorState, Skeleton, Table, TD, TH } from '@/components/ui';
+import { activityCardComponent, activityCardsFor } from '@/features/registry';
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SportBadge } from '@/lib/sports';
-import { WorkoutMapsCard } from '../../../maps/widgets';
 import { useSimilar } from '../../api';
 import type { Prepared } from '../../lib/streams';
+import { WidgetBoundary } from '../WidgetBoundary';
 import { HrHistogram, HrZones, PaceHistogram } from './Distributions';
 import { Climbs, Insights } from './Insights';
 import { Similar } from './Similar';
@@ -60,12 +61,33 @@ function Legs({ w }: { w: WorkoutDetail }) {
   );
 }
 
+/**
+ * The other features' cards for this activity (FeatureModule.activityCards, e.g. the maps feature's route and segment
+ * efforts) in their order. Each loads its code on first use and renders its own Card, or nothing.
+ */
+function ActivityCards({ w }: { w: WorkoutDetail }) {
+  const { t } = useI18n();
+  return activityCardsFor(w).map((card) => {
+    const C = activityCardComponent(card);
+    return (
+      <WidgetBoundary key={card.id} fallback={<ErrorState error={t('activities.widgets.error')} />}>
+        <Suspense fallback={null}>
+          <C w={w} />
+        </Suspense>
+      </WidgetBoundary>
+    );
+  });
+}
+
 /** Two-column grid that collapses empty cells (each child may render null). */
 function Pair({ children }: { children: ReactNode }) {
   return <div className="mb-4 grid items-start gap-4 empty:hidden xl:grid-cols-2">{children}</div>;
 }
 
-/** Splits, laps, zones, best efforts, analysis cards, climbs, histograms and the comparison with similar efforts. */
+/**
+ * Splits, laps, zones, best efforts, the other features' cards, analysis cards, climbs, histograms and the comparison
+ * with similar efforts.
+ */
 export function AnalysisSections({ w, P, analysis, analysisLoading, analysisError, zoneBounds, onSelect }: SectionProps) {
   const similar = useSimilar(w.id);
   const hasSpeed = !!P?.speed && !!P.dist && sportInfo(w.sport).speedMode !== 'none';
@@ -77,7 +99,7 @@ export function AnalysisSections({ w, P, analysis, analysisLoading, analysisErro
         <Laps w={w} P={P} analysis={analysis} onSelect={onSelect} />
         <HrZones w={w} zoneBounds={zoneBounds} />
         <BestEfforts w={w} P={P} onSelect={onSelect} />
-        {w.hasRoute && <WorkoutMapsCard workoutId={w.id} sport={w.sport} />}
+        <ActivityCards w={w} />
       </Pair>
       {analysisError ? <ErrorState error={analysisError} className="mb-4" /> : null}
       <div className="mb-4 empty:hidden">

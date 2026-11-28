@@ -127,6 +127,9 @@ describe("what's new after an import", () => {
   });
 
   it('reports nothing new for an unchanged re-import', async () => {
+    // every feature is asked, also without new activities; trophies are stamped in whole seconds (first_seen_at >=
+    // the job's derive start), so this job must not start deriving in the second the job before stamped its trophy
+    await new Promise((r) => setTimeout(r, 1020 - (Date.now() % 1000)));
     const job = await importZip();
     expect(job.status).toBe('done');
     expect(job.stats.summary).toMatchObject({ count: 0, sports: [], latest: [], highlights: [] });

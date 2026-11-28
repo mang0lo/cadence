@@ -1,12 +1,15 @@
 import { Link } from 'react-router';
-import { HeartPulse, ListChecks, X } from 'lucide-react';
-import { workoutTitle, type RingValues } from '@cadence/shared';
+import { CalendarRange, HeartPulse, ListChecks, X } from 'lucide-react';
+import { reviewKeyOf, workoutTitle, type RingValues } from '@cadence/shared';
 import { PlaceText } from '@/components/map/PlaceText';
 import { Card, CardHeader, EmptyState, ErrorState, IconButton, KeyValues, Skeleton } from '@/components/ui';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
+import { useSettings } from '@/lib/settings';
 import { SportIcon, sportColorVar } from '@/lib/sports';
+import { todayKey } from '@/lib/time';
 import { useDayDetail } from '../api';
+import { reviewPath } from '../lib';
 import { RingGlyph } from './RingGlyph';
 
 /** "1,015 / 600 kcal" */
@@ -29,6 +32,7 @@ export function DayPanel({ day, onClose }: { day: string; onClose: () => void })
   const fmt = useFormat();
   const q = useDayDetail(day);
   const d = q.data?.day === day ? q.data : null;
+  const { settings } = useSettings();
 
   const health: [string, string][] = d
     ? (
@@ -48,7 +52,20 @@ export function DayPanel({ day, onClose }: { day: string; onClose: () => void })
       <CardHeader
         title={fmt.day(day, 'weekday')}
         subtitle={t('consistency.day.subtitle')}
-        actions={<IconButton icon={X} label={t('common.close')} onClick={onClose} />}
+        actions={
+          <>
+            {day <= todayKey() && (
+              <Link
+                to={reviewPath('week', reviewKeyOf('week', day, settings.weekStart))}
+                className="inline-flex items-center gap-1 whitespace-nowrap rounded-control px-2 py-1 text-xs font-medium text-fg-2 hover:bg-surface-2 hover:text-fg"
+              >
+                <CalendarRange size={14} aria-hidden />
+                {t('consistency.review.link.week')}
+              </Link>
+            )}
+            <IconButton icon={X} label={t('common.close')} onClick={onClose} />
+          </>
+        }
       />
       {q.error ? (
         <ErrorState error={q.error} />

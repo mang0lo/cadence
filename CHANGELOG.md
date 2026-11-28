@@ -3,11 +3,52 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
-## [Unreleased]
+## [1.1.0] – 2026-11-28
 
-Mostly fixes from a review of 1.0.0: a server and apps that other websites cannot misuse, imports and analyses that
-stay correct when a job is interrupted, duplicates and health values that add up, faster pages for long histories,
-and texts, numbers and errors in your language.
+Cadence 1.1: a sleep score with sleep debt and tonight's sleep need, readiness and recovery around every activity, a
+review of every week and month, and trends, highlights and health bests. Plus the fixes from a review of 1.0.0: a
+server and apps that other websites cannot misuse, imports and analyses that stay correct when a job is interrupted,
+duplicates and health values that add up, faster pages for long histories, and texts, numbers and errors in your
+language. From this version on Cadence is licensed under the PolyForm Noncommercial License 1.0.0 (see Changed).
+
+### Install
+
+- **Mac app**: `Cadence-1.1.0.dmg` below (macOS 14+, Apple silicon; not notarized: **System Settings → Privacy &
+  Security → Open Anyway**).
+- **Linux**: `Cadence-1.1.0-linux-x86_64.AppImage` or the `.deb` below; `./install.sh path/to/Cadence.AppImage` (from
+  the repository) adds it to your launcher.
+- **Windows**: the `Cadence-Setup-1.1.0-win-x64.exe` installer or the portable `Cadence-1.1.0-win-x64-portable.exe`
+  below.
+- **Server**: `ghcr.io/mang0lo/cadence:v1.1.0` (also `:latest`).
+- After the update Cadence recomputes its analysis once in the background; see **Updating** for what self-hosters
+  should check.
+
+### New
+
+- **Sleep score, sleep debt and sleep need**: every night — Apple Watch, COROS, sleep apps, past nights too — gets a
+  score from 0 to 100: duration against your sleep goal (50 points), going to bed at your usual time (30) and
+  interruptions (20); nights without bed times (COROS) are scored on duration and interruptions. The Sleep page shows
+  the score per night with a 7-night average, the sleep debt of the last 14 nights (nights above your goal pay part of
+  it back) and how much sleep the next night needs: your goal, part of the debt and extra time after an unusually hard
+  training day. The night detail shows the score with its parts, the dashboard's health snapshot e.g. "Score 82 · debt
+  3.1 h". The sleep goal starts from your iPhone's sleep schedule until you choose one; Apple Watch breathing
+  disturbances appear in a night's vitals.
+- **Readiness and recovery around every activity**: a Body card on the activity page shows that morning's readiness,
+  the night before with its sleep score, and HRV and resting heart rate against your normal range — and afterwards
+  Apple's heart rate recovery right after the workout, the next night and the next morning, with one line on what it
+  means ("Started on an easy-day readiness · HRV back to baseline the next morning"). It is hidden for activities
+  without overnight data.
+- **Week and month in review** (sidebar → *Week in Review*): every finished week and month with totals against the
+  period before and your 4-week / 3-month average, by sport, each day with its activities and notes, the biggest
+  activity, new records and medals, trophies, new explorer tiles, goals reached or missed, the change in fitness and
+  form, and your average sleep, resting heart rate and HRV. On the first day of your week and on the 1st the dashboard
+  links to the last one; the review prints cleanly.
+- **Trends, highlights and health bests**: the Health overview compares the last 90 days with the last 365 for resting
+  heart rate, HRV, VO₂max, steps, walking speed, sleep, running pace and pace at the same heart rate, and lists your
+  health bests (lowest 7-day resting heart rate, highest 7-day HRV and VO₂max, longest step and sleep streaks, weight
+  milestones). A Highlights widget on the dashboard states what stands out ("Resting heart rate 4 bpm below your
+  usual for 3 weeks", "You ran 25 % more than your 3-month average"), and "What's new" after an import lists new
+  health bests — also after an import that brought health data but no new activities.
 
 ### Updating
 
@@ -57,6 +98,10 @@ and texts, numbers and errors in your language.
 
 ### Fixed
 
+- **Intraday heart view** of a record type without samples on that day used today's UTC offset, so a day in the other
+  half of the year was an hour off; it now uses that day's offset.
+- **Linux and Windows apps**: the server log no longer loses the line that says the last port was taken (the log is
+  now only appended to).
 - **Duplicates**: a session one app split in two (e.g. the Watch stopped at a café) and another app recorded whole no
   longer loses a half: both halves count and the whole copy is the duplicate (or the other way round when the whole
   copy is the preferred one). A long workout is no longer hidden as a copy of a much shorter one, hiding one copy lets
