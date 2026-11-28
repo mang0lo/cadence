@@ -58,12 +58,13 @@ function night(
 const usual = (n = BEDTIME_NIGHTS) => Array<number>(n).fill(-60);
 
 describe('sleep score parts', () => {
-  it('rates the duration against the goal: full from the goal on, quadratic fall-off to half of it', () => {
+  it('rates the duration against the goal: full from the goal on, falling off to half of it', () => {
     expect(durationRatio(8 * H, GOAL)).toBe(1);
     expect(durationRatio(10 * H, GOAL)).toBe(1);
-    expect(durationRatio(7 * H, GOAL)).toBeCloseTo(0.9375, 9);
-    expect(durationRatio(6 * H, GOAL)).toBeCloseTo(0.75, 9);
-    expect(durationRatio(5 * H, GOAL)).toBeCloseTo(0.4375, 9);
+    expect(durationRatio(7.5 * H, GOAL)).toBeCloseTo(1 - 0.125 ** 1.5, 9);
+    expect(durationRatio(7 * H, GOAL)).toBeCloseTo(0.875, 9);
+    expect(durationRatio(6 * H, GOAL)).toBeCloseTo(1 - 0.5 ** 1.5, 9);
+    expect(durationRatio(5 * H, GOAL)).toBeCloseTo(1 - 0.75 ** 1.5, 9);
     expect(durationRatio(4 * H, GOAL)).toBe(0);
     expect(durationRatio(1 * H, GOAL)).toBe(0);
     // the same night against a shorter goal
@@ -79,9 +80,9 @@ describe('sleep score parts', () => {
   });
 
   it('rates interruptions by time awake and awakenings (time awake alone when the device reports no awakenings)', () => {
-    expect(interruptionsRatio(10 * MIN, 2)).toBe(1);
-    expect(interruptionsRatio(60 * MIN, 12)).toBe(0);
-    expect(interruptionsRatio(35 * MIN, 7)).toBeCloseTo(0.5, 9);
+    expect(interruptionsRatio(10 * MIN, 3)).toBe(1);
+    expect(interruptionsRatio(60 * MIN, 15)).toBe(0);
+    expect(interruptionsRatio(35 * MIN, 9)).toBeCloseTo(0.5, 9);
     expect(interruptionsRatio(35 * MIN, 0)).toBeCloseTo(0.75, 9);
     expect(interruptionsRatio(35 * MIN, null)).toBeCloseTo(0.5, 9);
     expect(interruptionsRatio(0, null)).toBe(1);
@@ -112,18 +113,19 @@ describe('sleep score of a night', () => {
   it('adds up three parts of 50, 30 and 20 points', () => {
     // 7 h asleep (goal 8 h), to bed 30 min later than usual, 20 min awake in 4 awakenings
     const s = sleepScore(night('2026-03-10', { bed: '23:30', asleepH: 7, awakeMin: 20, awakenings: 4 }), GOAL, usual())!;
-    expect(s.duration).toEqual({ points: 47, max: 50, asleepS: 7 * H, goalS: GOAL });
+    expect(s.duration).toEqual({ points: 44, max: 50, asleepS: 7 * H, goalS: GOAL });
     expect(s.bedtime).toEqual({ points: 26, max: 30, bedtimeMin: -30, usualMin: -60, deviationMin: 30, nights: 14 });
-    expect(s.interruptions).toEqual({ points: 16, max: 20, awakenings: 4, awakeS: 20 * MIN });
-    expect(s.score).toBe(47 + 26 + 16);
+    // (0.8 for 20 min awake + 0.92 for 4 awakenings) / 2 × 20
+    expect(s.interruptions).toEqual({ points: 17, max: 20, awakenings: 4, awakeS: 20 * MIN });
+    expect(s.score).toBe(44 + 26 + 17);
     expect(s.band).toBe('excellent');
     expect(s.bedtimeMissing).toBeNull();
   });
 
   it('gives a perfect night 100 and a short, late and restless one few points', () => {
     expect(sleepScore(night('2026-03-10', { asleepH: 8, awakeMin: 3, awakenings: 1 }), GOAL, usual())!.score).toBe(100);
-    const bad = sleepScore(night('2026-03-10', { bed: '01:30', asleepH: 4.5, awakeMin: 70, awakenings: 14 }), GOAL, usual())!;
-    expect(bad.duration.points).toBe(12); // 4.5 h of 8 h: 1 − (3.5 / 4)² = 0.23
+    const bad = sleepScore(night('2026-03-10', { bed: '01:30', asleepH: 4.5, awakeMin: 70, awakenings: 16 }), GOAL, usual())!;
+    expect(bad.duration.points).toBe(9); // 4.5 h of 8 h: 1 − (3.5 / 4)^1.5 = 0.18
     expect(bad.bedtime!.deviationMin).toBe(150);
     expect(bad.bedtime!.points).toBe(0);
     expect(bad.interruptions.points).toBe(0);

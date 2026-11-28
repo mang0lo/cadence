@@ -7,7 +7,7 @@ import { SCORE_BAND_STYLE, bedtimeShift, scoreBand, scoreParts } from '../../lib
 import { wrapMinutes } from '../../lib/sleep';
 import { ScoreRing } from '../ScoreRing';
 
-/** Sleep score ring: the fill carries the band's status color. Light module (no charts) – the dashboard uses it too. */
+/** Sleep score ring: the fill carries the band's status color. */
 export function SleepScoreRing({ score, band, size = 104 }: { score: number; band: SleepScoreBand; size?: number }) {
   const t = useT();
   return (

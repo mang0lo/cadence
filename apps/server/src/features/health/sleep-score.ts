@@ -5,12 +5,13 @@
  *
  * Score (0–100) of a main night with time asleep, from three parts (the split of Apple's score):
  *  - duration       50 points: time asleep against the sleep goal; full points from the goal on, falling off
- *                   quadratically below it (half the goal or less = 0), so a short night costs more than a few minutes;
+ *                   with the deficit to the power of 1.5 (half the goal or less = 0): a few minutes cost little, a
+ *                   short night a lot;
  *  - bedtime        30 points: going to bed at the usual time = the median bedtime of the up to 14 timed nights in the
  *                   28 days before (at least 5); full points within 15 min of it, none from 2 h away;
  *  - interruptions  20 points: half for the time awake between falling asleep and the final awakening (full up to
- *                   10 min, none from 60 min), half for the awakenings of at least a minute (full up to 2, none from
- *                   12). Nights a device reports as totals (COROS) are judged on their awake time alone.
+ *                   10 min, none from 60 min), half for the awakenings of at least a minute (full up to 3, none from
+ *                   15). Nights a device reports as totals (COROS) are judged on their awake time alone.
  * Without a bedtime part (COROS nights have no times; too few nights before) the two others are re-weighted to 100
  * (71 + 29). Every part is rounded to whole points and the score is their sum, so the parts always add up.
  *
@@ -41,8 +42,9 @@ import { isHardDay } from './readiness';
 export const SCORE_POINTS = { duration: 50, bedtime: 30, interruptions: 20 } as const;
 export const SCORE_POINTS_UNTIMED = { duration: 71, interruptions: 29 } as const;
 
-/** Duration: no points at this share of the goal or less. */
+/** Duration: no points at this share of the goal or less; the deficit counts with this power. */
 const DURATION_ZERO_SHARE = 0.5;
+const DURATION_POWER = 1.5;
 
 /** Bedtime baseline: up to this many timed nights of the BEDTIME_DAYS days before, at least BEDTIME_MIN_NIGHTS. */
 export const BEDTIME_NIGHTS = 14;
@@ -55,8 +57,8 @@ const BEDTIME_ZERO_MIN = 120;
 /** Interruptions: time awake (seconds) and awakenings for full / no points. */
 const AWAKE_FULL_S = 10 * 60;
 const AWAKE_ZERO_S = 60 * 60;
-const AWAKENINGS_FULL = 2;
-const AWAKENINGS_ZERO = 12;
+const AWAKENINGS_FULL = 3;
+const AWAKENINGS_ZERO = 15;
 
 /** Debt window and payback of surplus nights. */
 export const DEBT_NIGHTS = 14;
@@ -106,11 +108,11 @@ export interface ScoreNightInput {
   timed: boolean;
 }
 
-/** Duration ratio 0..1: 1 from the goal on, quadratic fall-off to 0 at half the goal. */
+/** Duration ratio 0..1: 1 from the goal on, falling off to 0 at half the goal. */
 export function durationRatio(asleepS: number, goalS: number): number {
   if (!(goalS > 0) || asleepS >= goalS) return 1;
   const span = goalS * (1 - DURATION_ZERO_SHARE);
-  return clamp01(1 - ((goalS - asleepS) / span) ** 2);
+  return clamp01(1 - Math.min(1, (goalS - asleepS) / span) ** DURATION_POWER);
 }
 
 /** Bedtime ratio 0..1 of a deviation from the usual bedtime (minutes, ≥ 0). */

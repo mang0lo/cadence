@@ -72,19 +72,19 @@ describe('sleep scores on the nights', () => {
     const first = main[0]!.score!;
     expect(first.bedtimeMissing).toBe('baseline');
     expect(first.bedtime).toBeNull();
-    // 6 h 50 min of 8 h → 0.915 of the points; one awakening of 10 min costs nothing
-    expect(first.duration).toEqual({ points: 65, max: 71, asleepS: ASLEEP, goalS: 8 * H });
+    // 6 h 50 min of 8 h → 0.84 of the points; one awakening of 10 min costs nothing
+    expect(first.duration).toEqual({ points: 60, max: 71, asleepS: ASLEEP, goalS: 8 * H });
     expect(first.interruptions).toEqual({ points: 29, max: 29, awakenings: 1, awakeS: 10 * MIN });
-    expect(first.score).toBe(94);
+    expect(first.score).toBe(89);
 
     const sixth = main[5]!.score!;
     expect(sixth.bedtime).toEqual({ points: 30, max: 30, bedtimeMin: -50, usualMin: -50, deviationMin: 0, nights: 5 });
-    expect(sixth).toMatchObject({ score: 96, band: 'excellent', duration: { points: 46, max: 50 } });
+    expect(sixth).toMatchObject({ score: 92, band: 'excellent', duration: { points: 42, max: 50 } });
 
     // two hours later than usual: no bedtime points
     const late = main.find((n) => n.day === LAST)!.score!;
     expect(late.bedtime).toMatchObject({ points: 0, bedtimeMin: 70, usualMin: -50, deviationMin: 120, nights: 14 });
-    expect(late.score).toBe(66);
+    expect(late.score).toBe(62);
     expect(late.band).toBe('fair');
 
     // COROS: no times, no awakenings
@@ -145,7 +145,7 @@ describe('sleep debt and need', () => {
   it('puts the last night score, the debt and the need into the snapshot', async () => {
     const snap = await fx.getJson<HealthSnapshot>('/api/health/snapshot');
     expect(snap.sleep).toMatchObject({ day: LAST, goalMin: 480, debtS: 14 * 70 * MIN, needS: 8 * H + H + 30 * MIN });
-    expect(snap.sleep!.score).toMatchObject({ score: 66, band: 'fair' });
+    expect(snap.sleep!.score).toMatchObject({ score: 62, band: 'fair' });
   });
 
   it('follows the sleep goal', async () => {
@@ -156,6 +156,6 @@ describe('sleep debt and need', () => {
     expect(r.debt!.debtS).toBe(14 * 10 * MIN);
     expect(r.need!.needS).toBe(7 * H + 35 * MIN + 30 * MIN);
     const night = await fx.getJson<SleepNightDetail>('/api/health/sleep/night?day=2026-03-10');
-    expect(night.score!.duration).toMatchObject({ points: 50, goalS: 7 * H });
+    expect(night.score!.duration).toMatchObject({ points: 49, goalS: 7 * H });
   });
 });
