@@ -74,6 +74,24 @@ const HRV = 'HKQuantityTypeIdentifierHeartRateVariabilitySDNN';
 const RESP = 'HKQuantityTypeIdentifierRespiratoryRate';
 const SPO2 = 'HKQuantityTypeIdentifierOxygenSaturation';
 const WRIST = 'HKQuantityTypeIdentifierAppleSleepingWristTemperature';
+const BREATHING = 'HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances';
+
+/**
+ * Mean of the samples of a type that belong to a night: starting at most `leadS` before going to bed (one sample may
+ * span the night, like the wrist temperature) or up to `lagS` after waking up, and not ending before bedtime.
+ */
+function nightValue(db: Db, athleteId: number, identifier: string, n: SleepNight, leadS: number, lagS: number): number | null {
+  const typeId = typeIdByIdentifier(db, identifier);
+  if (typeId === null) return null;
+  return (
+    get<{ v: number | null }>(
+      db,
+      `SELECT AVG(value) AS v FROM records
+       WHERE athlete_id = ? AND type_id = ? AND start_ts >= ? AND start_ts <= ? AND end_ts >= ? AND value IS NOT NULL`,
+      [athleteId, typeId, n.bedTs - leadS, n.wakeTs + lagS, n.bedTs],
+    )?.v ?? null
+  );
+}
 
 export function sleepPhysiology(db: Db, athleteId: number, n: SleepNight): SleepPhysiology {
   const lo = n.bedTs;
@@ -129,6 +147,8 @@ export function sleepPhysiology(db: Db, athleteId: number, n: SleepNight): Sleep
     spo2,
     spo2Avg: mean(spo2.map((p) => p.value)),
     wristTemp,
+    // one value per night, written for the whole night or when it ends
+    breathing: n.timed ? nightValue(db, athleteId, BREATHING, n, 12 * 3600, 2 * 3600) : null,
   };
 }
 

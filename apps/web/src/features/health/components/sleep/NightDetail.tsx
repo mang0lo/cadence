@@ -38,6 +38,7 @@ const HRV = HK.hrv;
 const RESP = HK.respiratory;
 const SPO2 = HK.spo2;
 const WRIST = HK.wristTemp;
+const BREATHING = 'HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances';
 
 /** Hypnogram: one row per stage, one rounded bar per stage segment; times are the local wall clock of the night. */
 function Hypnogram({ night }: { night: SleepNightDetail }) {
@@ -303,9 +304,12 @@ function PhysiologyPanel({ night }: { night: SleepNightDetail }) {
   const m = useMetricFormat();
   const p = night.physiology;
   const has = useHasMetric();
-  // only timed (Apple Watch) nights show the wrist temperature, and only athletes who record it have any
-  const wrist = useDaily([WRIST], addDays(night.day, -30), night.day, night.timed && has(WRIST));
-  const wristSpark = (wrist.data?.[WRIST] ?? []).map((d: DailyMetric) => d.value);
+  // only timed (Apple Watch) nights show the wrist temperature and breathing disturbances, and only athletes who record them
+  const nightly = [WRIST, BREATHING].filter((metric) => night.timed && has(metric));
+  const daily = useDaily(nightly, addDays(night.day, -30), night.day, nightly.length > 0);
+  const sparkOf = (metric: string) => (daily.data?.[metric] ?? []).map((d: DailyMetric) => d.value);
+  const wristSpark = sparkOf(WRIST);
+  const breathingSpark = sparkOf(BREATHING);
   const wd = p.wristTemp?.delta;
   const wristDelta = wd === null || wd === undefined ? null : m.delta(WRIST, wd);
 
@@ -367,6 +371,18 @@ function PhysiologyPanel({ night }: { night: SleepNightDetail }) {
               trend={
                 wristSpark.length > 1 ? (
                   <Spark data={wristSpark} height={24} ariaLabel={t('health.sleep.physiology.last30')} />
+                ) : undefined
+              }
+            />
+          )}
+          {nightly.includes(BREATHING) && (
+            <Stat
+              label={t('health.sleep.physiology.breathing')}
+              value={m.parts(BREATHING, p.breathing).value}
+              unit={m.parts(BREATHING, p.breathing).unit}
+              trend={
+                breathingSpark.length > 1 ? (
+                  <Spark data={breathingSpark} height={24} ariaLabel={t('health.sleep.physiology.last30')} />
                 ) : undefined
               }
             />

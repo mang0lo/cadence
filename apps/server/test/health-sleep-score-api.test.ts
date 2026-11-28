@@ -33,6 +33,9 @@ function seedNight(wake: string, shiftH = 0): void {
 beforeAll(async () => {
   fx = await createHealthFixture();
   fx.T.sleep = fx.addType(1, 'HKCategoryTypeIdentifierSleepAnalysis', 'category', null, 'duration');
+  fx.T.breathing = fx.addType(2, 'HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances', 'quantity', 'count', 'avg');
+  // one breathing disturbances value for the night to the 10th, spanning it
+  fx.rec(fx.T.breathing, '2026-03-09T23:10:00+01:00', '2026-03-10T06:10:00+01:00', { value: 2.4 });
   for (let d = FIRST; d < LAST; d = addDays(d, 1)) seedNight(d);
   seedNight(LAST, 2);
   fx.rec(fx.T.sleep, '2026-03-15T14:00:00+01:00', '2026-03-15T14:30:00+01:00', { text: 'AsleepCore' });
@@ -109,6 +112,12 @@ describe('sleep scores on the nights', () => {
     const nap = (await fx.getJson<SleepNight[]>('/api/health/sleep/nights?kind=nap'))[0]!;
     expect((await fx.getJson<SleepNightDetail>(`/api/health/sleep/night?id=${nap.id}`)).score).toBeNull();
     expect((await fx.getJson<SleepNightDetail>('/api/health/sleep/night')).day).toBe('2026-03-21');
+  });
+
+  it('adds the breathing disturbances of the night to its physiology', async () => {
+    expect((await fx.getJson<SleepNightDetail>('/api/health/sleep/night?day=2026-03-10')).physiology.breathing).toBeCloseTo(2.4, 9);
+    expect((await fx.getJson<SleepNightDetail>('/api/health/sleep/night?day=2026-03-11')).physiology.breathing).toBeNull();
+    expect((await fx.getJson<SleepNightDetail>('/api/health/sleep/night?day=2026-03-21')).physiology.breathing).toBeNull();
   });
 });
 

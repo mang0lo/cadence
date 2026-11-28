@@ -74,6 +74,7 @@ export const OVERVIEW_METRICS: { key: string; metric: string }[] = [
   { key: 'respiratoryRate', metric: 'HKQuantityTypeIdentifierRespiratoryRate' },
   { key: 'spo2', metric: 'HKQuantityTypeIdentifierOxygenSaturation' },
   { key: 'wristTemp', metric: 'HKQuantityTypeIdentifierAppleSleepingWristTemperature' },
+  { key: 'breathing', metric: 'HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances' },
   { key: 'sleep', metric: 'sleep' },
   { key: 'weight', metric: 'HKQuantityTypeIdentifierBodyMass' },
   { key: 'bodyFat', metric: 'HKQuantityTypeIdentifierBodyFatPercentage' },
@@ -334,6 +335,8 @@ export interface SleepPhysiology {
   spo2: TimedValue[];
   spo2Avg: number | null;
   wristTemp: { value: number; baseline: number | null; delta: number | null } | null;
+  /** Apple Watch's breathing disturbances of the night (HKQuantityTypeIdentifierAppleSleepingBreathingDisturbances). */
+  breathing: number | null;
 }
 
 export interface SleepNightDetail extends SleepNight {
