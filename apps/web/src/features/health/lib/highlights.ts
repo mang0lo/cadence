@@ -23,6 +23,8 @@ export interface HighlightFormat {
   duration: (s: number) => string;
   pct: (fraction: number) => string;
   day: (day: string) => string;
+  /** A range of days ("9 – 11 May 2025", "24 Jul 2025 – 12 May 2026"): fmt.dayRange. */
+  range: (from: string, to: string) => string;
   weight: (kg: number) => string;
   sport: (sport: string) => string;
 }
@@ -82,7 +84,7 @@ export function bestDetail(f: HighlightFormat, b: HealthBest): string {
       b.key === 'stepStreak'
         ? f.t('health.bests.stepTarget', { target: b.target ?? 0 })
         : f.t('health.bests.sleepTarget', { target: f.value(SLEEP_ID, b.target ?? 0) });
-    return `${f.t('health.bests.range', { from: f.day(b.fromDay), to: f.day(b.day) })} · ${target}`;
+    return `${f.range(b.fromDay, b.day)} · ${target}`;
   }
   if (b.key === 'weightMilestone' && b.startKg !== undefined && b.changeKg !== undefined && b.startDay)
     return `${f.day(b.day)} · ${f.t('health.bests.weightDetail', {
@@ -92,6 +94,15 @@ export function bestDetail(f: HighlightFormat, b: HealthBest): string {
     })}`;
   if (b.key === 'restingHr7d' || b.key === 'hrv7d') return f.t('health.bests.week', { date: f.day(b.day) });
   return f.t('health.bests.on', { date: f.day(b.day) });
+}
+
+/**
+ * i18n key of the badge next to a highlight: "New best", but "New milestone" for weight, which is neutral (whether a
+ * milestone below or above the start weight is good is the athlete's call); null for the other kinds.
+ */
+export function badgeKey(h: Pick<HealthHighlight, 'kind' | 'key'>): string | null {
+  if (h.kind !== 'best') return null;
+  return h.key === 'weightMilestone' ? 'health.highlights.newMilestone' : 'health.highlights.newBest';
 }
 
 /** A best of a highlight's values (What's new and the widget carry the best's fields in `values`). */

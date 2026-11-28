@@ -76,6 +76,7 @@ export const highlights: Dictionary = {
     whatsNew: 'Health',
     open: 'Health overview',
     newBest: 'New best',
+    newMilestone: 'New milestone',
     previous: 'before: {value}',
     usual: 'usual: {value}',
     since: 'since {date}',
@@ -113,6 +114,7 @@ export const highlights: Dictionary = {
     whatsNew: 'Gesundheit',
     open: 'Gesundheitsübersicht',
     newBest: 'Neue Bestmarke',
+    newMilestone: 'Neuer Meilenstein',
     previous: 'vorher: {value}',
     usual: 'üblich: {value}',
     since: 'seit {date}',
@@ -169,7 +171,6 @@ export const bests: Dictionary = {
     weightDetail: '{change} from {start} ({date})',
     week: 'Week to {date}',
     on: '{date}',
-    range: '{from} – {to}',
   },
   de: {
     title: 'Gesundheits-Bestmarken',
@@ -192,6 +193,5 @@ export const bests: Dictionary = {
     weightDetail: '{change} gegenüber {start} ({date})',
     week: 'Woche bis {date}',
     on: '{date}',
-    range: '{from} – {to}',
   },
 };

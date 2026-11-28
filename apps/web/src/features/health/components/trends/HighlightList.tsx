@@ -5,7 +5,7 @@ import { Badge, cn } from '@/components/ui';
 import { speedFormat, useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SportIcon, sportLabel } from '@/lib/sports';
-import { highlightText, type HighlightFormat } from '../../lib/highlights';
+import { badgeKey, highlightText, type HighlightFormat } from '../../lib/highlights';
 import { useMetricFormat } from '../../lib/metrics';
 
 const unsigned = (s: string) => s.replace(/^[+−±-]/, '');
@@ -27,6 +27,7 @@ export function useHighlightFormat(): HighlightFormat {
       duration: (s) => fmt.durationShort(s),
       pct: (x) => fmt.pct(x),
       day: (d) => fmt.dayHint(d),
+      range: (from, to) => fmt.dayRange(from, to),
       weight: (kg) => fmt.weight(kg),
       sport: (s) => sportLabel(s, lang),
     };
@@ -68,15 +69,16 @@ export function HighlightList({ items, className }: { items: HealthHighlight[]; 
     <ul className={cn('divide-y divide-border', className)}>
       {items.map((h) => {
         const { text, detail } = highlightText(f, h);
+        const badge = badgeKey(h);
         return (
           <li key={h.id} className="flex items-start gap-2.5 py-2 text-sm">
             <HighlightIcon h={h} />
             <span className="min-w-0 flex-1">
               <span className="block text-fg">
                 {text}
-                {h.kind === 'best' && (
+                {badge && (
                   <Badge tone="accent" className="ml-1.5 align-text-bottom">
-                    {f.t('health.highlights.newBest')}
+                    {f.t(badge)}
                   </Badge>
                 )}
               </span>

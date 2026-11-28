@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { HealthBest, HealthHighlight } from '@cadence/shared';
 import { messages } from '@/features/health/messages';
 import {
+  badgeKey,
   bestDetail,
   bestValue,
   directionKey,
@@ -23,6 +24,7 @@ const format = (lang: Lang): HighlightFormat => ({
   duration: (s) => `${s / 60} min`,
   pct: (x) => `${Math.round(x * 100)} %`,
   day: (d) => d,
+  range: (from, to) => `${from}…${to}`,
   weight: (kg) => `${Math.round(kg * 10) / 10} kg`,
   sport: (s) => s.toUpperCase(),
 });
@@ -110,9 +112,10 @@ describe('health highlight wording', () => {
     const streak: HealthBest = { key: 'stepStreak', metric: 'steps', value: 12, fromDay: '2026-03-01', day: '2026-03-12', target: 10_000 };
     expect(bestValue(format('en'), streak)).toBe('12 days in a row');
     expect(bestValue(format('de'), streak)).toBe('12 Tage am Stück');
-    expect(bestDetail(format('en'), streak)).toBe('2026-03-01 – 2026-03-12 · at least 10,000 steps a day');
+    // the range through fmt.dayRange (one year for both ends when they share it)
+    expect(bestDetail(format('en'), streak)).toBe('2026-03-01…2026-03-12 · at least 10,000 steps a day');
     const sleep: HealthBest = { key: 'sleepStreak', metric: 'sleep', value: 4, fromDay: '2026-05-01', day: '2026-05-04', target: 480 };
-    expect(bestDetail(format('de'), sleep)).toBe('2026-05-01 – 2026-05-04 · dein Schlafziel von 480 min erreicht');
+    expect(bestDetail(format('de'), sleep)).toBe('2026-05-01…2026-05-04 · dein Schlafziel von 480 min erreicht');
     const weight: HealthBest = {
       key: 'weightMilestone',
       metric: 'HKQuantityTypeIdentifierBodyMass',
@@ -125,6 +128,12 @@ describe('health highlight wording', () => {
     };
     expect(bestValue(format('en'), weight)).toBe('10 % below your start weight');
     expect(bestDetail(format('en'), weight)).toBe('2026-04-02 · −8.2 kg from 80 kg (2025-01-05)');
+    // a weight milestone is no "best": losing or gaining is the athlete's goal
+    const en = format('en').t;
+    expect(en(badgeKey({ kind: 'best', key: 'weightMilestone' })!)).toBe('New milestone');
+    expect(format('de').t(badgeKey({ kind: 'best', key: 'weightMilestone' })!)).toBe('Neuer Meilenstein');
+    expect(en(badgeKey({ kind: 'best', key: 'vo2max' })!)).toBe('New best');
+    expect(badgeKey({ kind: 'deviation', key: 'restingHr' })).toBeNull();
   });
 
   it('shows the change of a run trend as pace, where lower is better', () => {
