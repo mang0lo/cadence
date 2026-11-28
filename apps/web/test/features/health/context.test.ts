@@ -114,7 +114,14 @@ describe('Body card messages', () => {
     const en = createT('en', 'en-US', namespaces);
     const de = createT('de', 'de-DE', namespaces);
     const line = (t: typeof en, notes: string[]) => notes.map((n) => t(`health.readiness.activity.notes.${n}`)).join(' · ');
-    expect(line(en, ['before.easy', 'after.hrvBaseline'])).toBe('Started on an easy-day readiness · HRV back to baseline the next morning');
+    // the baseline notes also stand for a value better than its range (HRV above, resting heart rate below it), which
+    // the row shows as "above …" / "below …": they never claim the value is inside the range
+    expect(line(en, ['before.easy', 'after.hrvBaseline'])).toBe(
+      'Started on an easy-day readiness · HRV back to baseline or better the next morning',
+    );
+    expect(line(de, ['before.normal', 'after.baseline'])).toBe(
+      'Mit üblicher Erholung gestartet · Am nächsten Morgen HRV und Ruhepuls wieder normal oder besser',
+    );
     expect(line(de, ['before.ready', 'after.strained'])).toBe(
       'Gut erholt gestartet · Am nächsten Morgen HRV niedriger und Ruhepuls höher als üblich',
     );
