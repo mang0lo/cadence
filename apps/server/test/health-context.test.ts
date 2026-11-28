@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { HealthContext, HealthContextMorning, HealthContextValue, ReadinessResponse, SleepNight } from '@cadence/shared';
 import { get, run } from '../src/db/db';
 import { addDays } from '../src/lib/time';
-import { againstBaseline, contextNotes, morningBefore } from '../src/features/health/context';
+import { againstBaseline, contextNotes, contextValue, morningBefore } from '../src/features/health/context';
 import { createHealthFixture, ts, type HealthFixture } from './health-fixture';
 
 // ---------------------------------------------------------------------------------------------------------------
@@ -50,6 +50,43 @@ describe('a morning value against its baseline', () => {
     const short = againstBaseline(series(13, () => 50, 51), 100, 'linear', 1)!;
     expect(short).toEqual({ value: 51, range: null, z: null });
     expect(againstBaseline(series(30, () => 50), 100, 'linear', 1)).toBeNull();
+  });
+});
+
+describe('a morning value as the API returns it', () => {
+  const RHR_ID = 'HKQuantityTypeIdentifierRestingHeartRate';
+  const as = (value: number, low: number, high: number, z: number) =>
+    contextValue(RHR_ID, '2026-06-21', { value, range: { mean: 58.52, low, high }, z });
+
+  it('rounds value and range to 0.1 and judges the status on those numbers', () => {
+    expect(as(56, 57.04, 60.26, -1.6)).toEqual({
+      metric: RHR_ID,
+      day: '2026-06-21',
+      value: 56,
+      range: { mean: 58.5, low: 57, high: 60.3 },
+      z: -1.6,
+      status: 'low',
+    });
+    expect(as(61, 57, 60, 1.67).status).toBe('high');
+    expect(as(58.4, 57, 60, -0.2).status).toBe('within');
+  });
+
+  it('keeps a value on the edge of its range within it, also where z reaches ±1 before rounding', () => {
+    // a floored SD: 57 against 58 ± 1 is z = −1 exactly – the card would read "57 bpm · below 57–60"
+    expect(as(57, 57, 59, -1).status).toBe('within');
+    expect(as(59, 57, 59, 1).status).toBe('within');
+    // below the range by less than the rounding: 57.02 against 57.04 is 57.0 against 57.0
+    expect(as(57.02, 57.04, 60, -1.01)).toMatchObject({ value: 57, range: { low: 57 }, status: 'within' });
+    expect(as(56.94, 57.04, 60, -1.06)).toMatchObject({ value: 56.9, range: { low: 57 }, status: 'low' });
+  });
+
+  it('has no status without a range', () => {
+    expect(contextValue(RHR_ID, '2026-06-21', { value: 51.04, range: null, z: null })).toMatchObject({
+      value: 51,
+      range: null,
+      z: null,
+      status: null,
+    });
   });
 });
 

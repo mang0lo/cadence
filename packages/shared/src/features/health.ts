@@ -551,7 +551,10 @@ export interface HealthContextValue {
   range: ReadinessRange | null;
   /** Deviation from the baseline mean in baseline SDs (+ = higher than usual); null without a range. */
   z: number | null;
-  /** 'low' / 'high': outside the normal range (|z| ≥ 1, like the readiness reasons) · 'within' · null: no range yet. */
+  /**
+   * 'low' / 'high': `value` below `range.low` / above `range.high` (|z| > 1, judged on the rounded numbers returned) ·
+   * 'within': inside the range or on its edge · null: no range yet.
+   */
   status: 'low' | 'high' | 'within' | null;
 }
 

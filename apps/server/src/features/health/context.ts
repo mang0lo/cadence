@@ -40,8 +40,6 @@ import { dataRange, typeIdByIdentifier } from './util';
 /** Smallest SD of the baselines (the readiness model's): HRV on the ln scale (≈ 3 %), resting heart rate in bpm. */
 const HRV_SD_FLOOR = 0.03;
 const RHR_SD_FLOOR = 1;
-/** Notable deviation from the baseline mean, in SDs: the edge of the normal range, like the readiness reasons. */
-const NOTABLE_Z = 1;
 /** A night at least this much below the sleep goal is short (seconds). */
 const SHORT_NIGHT_S = 3600;
 /** Recovery records starting up to RECOVERY_LEAD_S before the workout's end and RECOVERY_LAG_S after it. */
@@ -84,6 +82,29 @@ export function againstBaseline(
   const sd = Math.max(stdev(base) ?? 0, sdFloor);
   const range: ReadinessRange = { mean: from(m), low: from(m - sd), high: from(m + sd) };
   return { value, range, z: (to(value) - m) / sd };
+}
+
+/**
+ * A morning value as the API returns it: value and range to 0.1, and the status judged on exactly those numbers – a
+ * value the card shows on the edge of its range (57 against 57.0–60.0, e.g. z = −1 on a floored SD) is within it, so
+ * no value is ever "below 57–60" while being 57.
+ */
+export function contextValue(
+  metric: string,
+  day: string,
+  v: Pick<HealthContextValue, 'value' | 'range' | 'z'>,
+): HealthContextValue {
+  const value = round(v.value, 1);
+  const r = v.range;
+  const range = r && { mean: round(r.mean, 1), low: round(r.low, 1), high: round(r.high, 1) };
+  return {
+    metric,
+    day,
+    value,
+    range,
+    z: v.z === null ? null : round(v.z, 2),
+    status: range === null ? null : value < range.low ? 'low' : value > range.high ? 'high' : 'within',
+  };
 }
 
 /** The local day of the morning before a workout that started at `startTs` on `day` (see the file comment). */
@@ -183,16 +204,7 @@ export function buildHealthContext(db: Db, athleteId: number, workoutId: number)
     floor: number,
   ): HealthContextValue | null => {
     const v = againstBaseline(values, dayNumber(d), scale, floor);
-    if (!v) return null;
-    const r = v.range;
-    return {
-      metric,
-      day: d,
-      value: round(v.value, 1),
-      range: r && { mean: round(r.mean, 1), low: round(r.low, 1), high: round(r.high, 1) },
-      z: v.z === null ? null : round(v.z, 2),
-      status: v.z === null ? null : v.z <= -NOTABLE_Z ? 'low' : v.z >= NOTABLE_Z ? 'high' : 'within',
-    };
+    return v && contextValue(metric, d, v);
   };
 
   const { asOf } = dataRange(db, athleteId);
