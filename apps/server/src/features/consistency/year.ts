@@ -1,6 +1,8 @@
 import { heartMetric } from '../../core/sources';
 /** Year in review ("Wrapped"): totals, sports, months, highlights, rhythm, streaks, PRs, rings and health. */
 import type {
+  PeriodEffort,
+  RingDays,
   YearEffort,
   YearHealth,
   YearHealthValue,
@@ -60,7 +62,7 @@ export function sameDateYearBefore(day: string): string {
   return `${Number(day.slice(0, 4)) - 1}-${md}`;
 }
 
-const ref = (w: LiteWorkout): YearWorkoutRef => ({
+export const workoutRef = (w: LiteWorkout): YearWorkoutRef => ({
   id: w.id,
   name: w.name,
   sport: w.sport,
@@ -71,7 +73,8 @@ const ref = (w: LiteWorkout): YearWorkoutRef => ({
   elevationGainM: w.elevation_gain_m,
 });
 
-function maxBy<T>(list: T[], key: (x: T) => number | null): T | null {
+/** The item with the largest positive key (the first one on ties), null when none has one. */
+export function maxBy<T>(list: T[], key: (x: T) => number | null): T | null {
   let best: T | null = null;
   let max = 0;
   for (const x of list) {
@@ -94,25 +97,41 @@ interface EffortRow {
   tz_min: number;
 }
 
-/** Fastest headline efforts of the year and all-time bests set during it. */
-function efforts(
+/** Keeps the three best (lowest) times of a distance, ascending. */
+function addToPodium(podium: number[], elapsedS: number): void {
+  podium.push(elapsedS);
+  podium.sort((a, b) => a - b);
+  if (podium.length > 3) podium.length = 3;
+}
+
+/**
+ * Fastest headline efforts of the days [from, to], the all-time bests set during them and the medals: the best effort
+ * of each distance with its rank among every earlier effort at the time it was set (an earlier attempt keeps a tie, the
+ * ranking rule of the activity medals).
+ */
+export function efforts(
   db: Db,
   athleteId: number,
   from: string,
   to: string,
   byId: Map<number, LiteWorkout>,
-): { fastest: YearEffort[]; prs: YearEffort[] } {
+): { fastest: YearEffort[]; prs: YearEffort[]; medals: PeriodEffort[] } {
   const lo = utcMidnight(from) - TZ_MARGIN_S;
-  const prior = new Map(
-    all<{ sport: string; effort: string; best: number }>(
-      db,
-      `SELECT be.sport, be.effort, MIN(be.elapsed_s) AS best
+  // the three best times of every distance before the range
+  const prior = new Map<string, number[]>();
+  for (const r of all<{ sport: string; effort: string; elapsed_s: number }>(
+    db,
+    `SELECT sport, effort, elapsed_s FROM (
+       SELECT be.sport, be.effort, be.elapsed_s,
+              ROW_NUMBER() OVER (PARTITION BY be.sport, be.effort ORDER BY be.elapsed_s) AS n
        FROM workouts w JOIN best_efforts be ON be.workout_id = w.id
-       WHERE w.athlete_id = ? AND w.hidden = 0 AND w.duplicate_of IS NULL AND w.start_ts < ?
-       GROUP BY be.sport, be.effort`,
-      [athleteId, lo],
-    ).map((r) => [`${r.sport}|${r.effort}`, r.best]),
-  );
+       WHERE w.athlete_id = ? AND w.hidden = 0 AND w.duplicate_of IS NULL AND w.start_ts < ?)
+     WHERE n <= 3`,
+    [athleteId, lo],
+  )) {
+    const k = `${r.sport}|${r.effort}`;
+    addToPodium(prior.get(k) ?? (prior.set(k, []).get(k) as number[]), r.elapsed_s);
+  }
   const rows = all<EffortRow>(
     db,
     `SELECT be.sport, be.effort, be.distance_m, be.elapsed_s, be.workout_id, w.start_ts, w.tz_min
@@ -125,7 +144,7 @@ function efforts(
   for (const r of rows) {
     const k = `${r.sport}|${r.effort}`;
     const day = localDay(r.start_ts, r.tz_min);
-    if (day < from) prior.set(k, Math.min(prior.get(k) ?? Infinity, r.elapsed_s));
+    if (day < from) addToPodium(prior.get(k) ?? (prior.set(k, []).get(k) as number[]), r.elapsed_s);
     else if (day <= to) {
       let list = inYear.get(k);
       if (!list) inYear.set(k, (list = []));
@@ -134,21 +153,41 @@ function efforts(
   }
   const fastest: YearEffort[] = [];
   const prs: YearEffort[] = [];
+  const medals: PeriodEffort[] = [];
   for (const [k, list] of inYear) {
-    const prev = prior.get(k) ?? null;
+    const podium = [...(prior.get(k) ?? [])];
+    const prev = podium[0] ?? null;
     let best: EffortRow | null = null;
     let running = prev ?? Infinity;
     let improvements = 0;
     let yearBest: EffortRow | null = null;
+    let yearBestRank = 0;
     for (const r of list) {
-      if (!yearBest || r.elapsed_s < yearBest.elapsed_s) yearBest = r;
+      // 1 + the earlier efforts at least as fast (only the three best are kept: rank 4 = no medal)
+      const rank = 1 + podium.filter((t) => t <= r.elapsed_s).length;
+      if (!yearBest || r.elapsed_s < yearBest.elapsed_s) {
+        yearBest = r;
+        yearBestRank = rank;
+      }
       if (r.elapsed_s < running) {
         running = r.elapsed_s;
         best = r;
         improvements++;
       }
+      addToPodium(podium, r.elapsed_s);
     }
     const w = (r: EffortRow) => byId.get(r.workout_id);
+    if (yearBest && yearBestRank <= 3 && w(yearBest))
+      medals.push({
+        sport: yearBest.sport,
+        effort: yearBest.effort,
+        distanceM: yearBest.distance_m,
+        elapsedS: yearBest.elapsed_s,
+        previousBestS: prev,
+        improvements,
+        workout: workoutRef(w(yearBest)!),
+        rank: yearBestRank as 1 | 2 | 3,
+      });
     if (yearBest && FASTEST[yearBest.sport]?.includes(yearBest.effort) && w(yearBest))
       fastest.push({
         sport: yearBest.sport,
@@ -157,7 +196,7 @@ function efforts(
         elapsedS: yearBest.elapsed_s,
         previousBestS: prev,
         improvements,
-        workout: ref(w(yearBest)!),
+        workout: workoutRef(w(yearBest)!),
       });
     if (best && w(best))
       prs.push({
@@ -167,11 +206,15 @@ function efforts(
         elapsedS: best.elapsed_s,
         previousBestS: prev,
         improvements,
-        workout: ref(w(best)!),
+        workout: workoutRef(w(best)!),
       });
   }
   const order = (a: YearEffort, b: YearEffort) => a.sport.localeCompare(b.sport) || a.distanceM - b.distanceM;
-  return { fastest: fastest.sort(order), prs: prs.sort(order) };
+  return {
+    fastest: fastest.sort(order),
+    prs: prs.sort(order),
+    medals: medals.sort((a, b) => a.rank - b.rank || order(a, b)),
+  };
 }
 
 const HK = (t: string) => `HKQuantityTypeIdentifier${t}`;
@@ -213,7 +256,11 @@ function sleepAvg(db: Db, athleteId: number, from: string, to: string): number |
   );
 }
 
-function health(db: Db, athleteId: number, range: [string, string], prevRange: [string, string]): YearHealth {
+/**
+ * Health of the days `range` against `prevRange`: averages (resting heart rate, HRV, steps, sleep per night), the best
+ * VO2max, sums (active energy, flights) and the first and last weight.
+ */
+export function healthSummary(db: Db, athleteId: number, range: [string, string], prevRange: [string, string]): YearHealth {
   const cur = metricAggs(db, athleteId, ...range);
   const prev = metricAggs(db, athleteId, ...prevRange);
   const hv = (metric: string, field: keyof MetricAgg): YearHealthValue => ({
@@ -250,6 +297,20 @@ function health(db: Db, athleteId: number, range: [string, string], prevRange: [
     weightStart: weight('ASC'),
     weightEnd: weight('DESC'),
   };
+}
+
+/** Days of [from, to] with ring data and on how many of them each ring (and all three) was closed. */
+export function ringDays(db: Db, athleteId: number, from: string, to: string): RingDays | null {
+  const rows = loadRings(db, athleteId, from, to).map(ringFractions);
+  return rows.length
+    ? {
+        days: rows.length,
+        move: rows.filter((f) => closed(f.move)).length,
+        exercise: rows.filter((f) => closed(f.exercise)).length,
+        stand: rows.filter((f) => closed(f.stand)).length,
+        all: rows.filter((f) => closed(f.move) && closed(f.exercise) && closed(f.stand)).length,
+      }
+    : null;
 }
 
 export function yearReview(db: Db, athleteId: number, year: number, today?: string): YearReview {
@@ -303,16 +364,7 @@ export function yearReview(db: Db, athleteId: number, year: number, today?: stri
   const daily = longestRunWithin(active, from, to);
   const weekly = longestWeekRunWithin(active, from, to, weekStart);
 
-  const ringRows = loadRings(db, athleteId, from, to).map(ringFractions);
-  const rings = ringRows.length
-    ? {
-        days: ringRows.length,
-        move: ringRows.filter((f) => closed(f.move)).length,
-        exercise: ringRows.filter((f) => closed(f.exercise)).length,
-        stand: ringRows.filter((f) => closed(f.stand)).length,
-        all: ringRows.filter((f) => closed(f.move) && closed(f.exercise) && closed(f.stand)).length,
-      }
-    : null;
+  const rings = ringDays(db, athleteId, from, to);
 
   ensureAchievements(db, athleteId);
   const { fastest, prs } = efforts(db, athleteId, from, to, byId);
@@ -331,17 +383,17 @@ export function yearReview(db: Db, athleteId: number, year: number, today?: stri
     topMonth: topMonth && topMonth.count > 0 ? topMonth : null,
     longest: (() => {
       const w = maxBy(workouts, (x) => x.distance_m);
-      return w ? ref(w) : null;
+      return w ? workoutRef(w) : null;
     })(),
     longestTime: (() => {
       const w = maxBy(workouts, (x) => x.duration_s);
-      return w ? ref(w) : null;
+      return w ? workoutRef(w) : null;
     })(),
     biggestClimb: (() => {
       const w = maxBy(workouts, (x) => x.elevation_gain_m);
-      return w ? ref(w) : null;
+      return w ? workoutRef(w) : null;
     })(),
-    first: workouts[0] ? ref(workouts[0]) : null,
+    first: workouts[0] ? workoutRef(workouts[0]) : null,
     fastest,
     prs,
     weekdays,
@@ -349,6 +401,6 @@ export function yearReview(db: Db, athleteId: number, year: number, today?: stri
     streaks: { daily, weekly },
     rings,
     trophies: readAchievements(db, athleteId, from, to),
-    health: health(db, athleteId, [from, end], [prevFrom, prevTo]),
+    health: healthSummary(db, athleteId, [from, end], [prevFrom, prevTo]),
   };
 }

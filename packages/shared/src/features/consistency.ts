@@ -585,3 +585,193 @@ export interface YearReview {
   trophies: Achievement[];
   health: YearHealth;
 }
+
+// ---------------------------------------------------------------------------
+// Week and month in review
+// ---------------------------------------------------------------------------
+
+export type ReviewPeriod = 'week' | 'month';
+export const REVIEW_PERIODS: readonly ReviewPeriod[] = ['week', 'month'];
+
+/** A review compares the period with the average of this many periods before it (4 weeks, 3 months). */
+export const REVIEW_AVERAGE_PERIODS: Record<ReviewPeriod, number> = { week: 4, month: 3 };
+
+export const WEEK_KEY_RE = /^(\d{4})-W(\d{2})$/;
+export const MONTH_KEY_RE = /^(\d{4})-(0[1-9]|1[0-2])$/;
+
+const DAY_MS = 86_400_000;
+
+/** Epoch day of 'YYYY-MM-DD' (UTC calendar arithmetic; setUTCFullYear also takes years below 100 literally). */
+function epochDayOf(day: string): number {
+  const d = new Date(0);
+  d.setUTCFullYear(Number(day.slice(0, 4)), Number(day.slice(5, 7)) - 1, Number(day.slice(8, 10)));
+  return Math.round(d.getTime() / DAY_MS);
+}
+
+const dayOfEpoch = (e: number): string => new Date(e * DAY_MS).toISOString().slice(0, 10);
+
+/** 0 = Sunday … 6 = Saturday (1970-01-01 was a Thursday). */
+const weekdayOfEpoch = (e: number): number => (((e + 4) % 7) + 7) % 7;
+
+/** Years a review key may name (like the year in review). */
+const reviewYearOk = (y: string): boolean => Number(y) >= 1970 && Number(y) <= 2200;
+
+/**
+ * Key of the review period that contains `day`: 'YYYY-MM' for a month; 'YYYY-Www' for a week that starts on the
+ * athlete's `weekStart`, numbered like ISO 8601 — a week belongs to the year of its fourth day (for Monday weeks their
+ * Thursday, so these are exactly the ISO week numbers) and week 1 is the first week whose fourth day is in January.
+ */
+export function reviewKeyOf(period: ReviewPeriod, day: string, weekStart: 0 | 1): string {
+  if (period === 'month') return day.slice(0, 7);
+  const e = epochDayOf(day);
+  const mid = e - ((weekdayOfEpoch(e) - weekStart + 7) % 7) + 3;
+  const year = dayOfEpoch(mid).slice(0, 4);
+  const week = Math.floor((mid - epochDayOf(`${year}-01-01`)) / 7) + 1;
+  return `${year}-W${String(week).padStart(2, '0')}`;
+}
+
+/** First and last day of a review period; null for a key that names none (e.g. week 53 of a year with 52). */
+export function reviewRange(period: ReviewPeriod, key: string, weekStart: 0 | 1): { start: string; end: string } | null {
+  if (period === 'month') {
+    const m = MONTH_KEY_RE.exec(key);
+    if (!m || !reviewYearOk(m[1]!)) return null;
+    const y = Number(m[1]);
+    const mo = Number(m[2]);
+    const next = mo === 12 ? `${y + 1}-01-01` : `${m[1]}-${String(mo + 1).padStart(2, '0')}-01`;
+    return { start: `${key}-01`, end: dayOfEpoch(epochDayOf(next) - 1) };
+  }
+  const m = WEEK_KEY_RE.exec(key);
+  if (!m || !reviewYearOk(m[1]!) || Number(m[2]) < 1) return null;
+  const jan1 = epochDayOf(`${m[1]}-01-01`);
+  // the fourth day of week 1: the first day of January that is the fourth day of a week
+  const mid = jan1 + ((weekStart + 3 - weekdayOfEpoch(jan1) + 7) % 7) + 7 * (Number(m[2]) - 1);
+  if (dayOfEpoch(mid).slice(0, 4) !== m[1]) return null;
+  return { start: dayOfEpoch(mid - 3), end: dayOfEpoch(mid + 3) };
+}
+
+/** Key of the period `n` periods after `key` (before it when negative); null when `key` names no period. */
+export function shiftReviewKey(period: ReviewPeriod, key: string, weekStart: 0 | 1, n: number): string | null {
+  const r = reviewRange(period, key, weekStart);
+  if (!r) return null;
+  if (period === 'week') return reviewKeyOf('week', dayOfEpoch(epochDayOf(r.start) + 7 * n), weekStart);
+  const months = Number(key.slice(0, 4)) * 12 + Number(key.slice(5, 7)) - 1 + n;
+  return `${String(Math.floor(months / 12)).padStart(4, '0')}-${String((months % 12) + 1).padStart(2, '0')}`;
+}
+
+/** Workout totals of one sport (a YearSport without its key). */
+export type SportTotals = Omit<YearSport, 'sport'>;
+
+export interface PeriodSport extends YearSport {
+  /** The same sport in the previous period (zeros when it was not done then). */
+  previous: SportTotals;
+  /** Mean per period over the comparison periods (`averagePeriods`; zeros without them). */
+  average: SportTotals;
+}
+
+/** An activity of a reviewed day: the year review's reference plus what a coach reads. */
+export interface PeriodWorkout extends YearWorkoutRef {
+  movingS: number | null;
+  avgSpeed: number | null;
+  avgHr: number | null;
+  effort: number | null;
+  /** The athlete's own notes. */
+  notes: string | null;
+}
+
+export interface PeriodDay {
+  day: string;
+  /** Visible activities of the day, by start. */
+  workouts: PeriodWorkout[];
+}
+
+/** The period's best effort over a distance when it was one of the three best ever at the time it was set. */
+export interface PeriodEffort extends YearEffort {
+  /** 1 = a new all-time best (personal record), 2 / 3 = the second / third best at the time. */
+  rank: 1 | 2 | 3;
+}
+
+export interface PeriodGoal extends Goal {
+  /** The goal's value over the period; for a daily goal the number of days it was reached. */
+  value: number;
+  /** Reached (by the activities or checked off by hand); a daily goal on every day the data covers. */
+  hit: boolean;
+  /** Reached because it was checked off by hand. */
+  manual: boolean;
+  /** The data does not cover the whole period yet: neither reached nor missed. */
+  pending: boolean;
+  /** Daily goals: the days of the period the data covers (`value` of them reached); null for other goals. */
+  days: number | null;
+}
+
+/** Training load at the end of a day (the Progress → Fitness model of the relative effort). */
+export interface FitnessPoint {
+  day: string;
+  /** Fitness: chronic training load (42-day average). */
+  ctl: number;
+  /** Fatigue: acute training load (7-day average). */
+  atl: number;
+  /** Form = fitness − fatigue. */
+  tsb: number;
+}
+
+export interface RingDays {
+  /** Days with ring data. */
+  days: number;
+  move: number;
+  exercise: number;
+  stand: number;
+  /** All three rings closed. */
+  all: number;
+}
+
+/**
+ * GET /api/consistency/review?period=week|month&key=…&today=… — a finished week or month at a glance (without `key`:
+ * the latest finished one; the period still running is reviewed "so far").
+ */
+export interface PeriodReview {
+  period: ReviewPeriod;
+  /** 'YYYY-Www' (weeks of the athlete's week start, see reviewKeyOf) or 'YYYY-MM'. */
+  key: string;
+  start: string;
+  end: string;
+  today: string;
+  asOf: string;
+  weekStart: 0 | 1;
+  /** First day with any data. */
+  firstDay: string | null;
+  /**
+   * False while the period is still running or the data does not reach its end: the numbers go up to `asOf` and are
+   * compared with the earlier periods up to the same day of the period.
+   */
+  complete: boolean;
+  /** The period before (null before the first data) and after (null when it has not started by `asOf`). */
+  previousKey: string | null;
+  nextKey: string | null;
+  totals: YearTotals;
+  /** The previous period; null when the data starts later. */
+  previous: YearTotals | null;
+  /** Mean per period over the 4 weeks / 3 months before (only periods the data covers); null without them. */
+  average: YearTotals | null;
+  averagePeriods: number;
+  /** Sports of the period, the previous period and the average, by time this period. */
+  bySport: PeriodSport[];
+  /** Every day of the period up to `asOf`. */
+  days: PeriodDay[];
+  /** The hardest activity (highest relative effort; the longest one without effort values). */
+  biggest: YearWorkoutRef | null;
+  longest: YearWorkoutRef | null;
+  longestTime: YearWorkoutRef | null;
+  biggestClimb: YearWorkoutRef | null;
+  /** Personal records and medals of the period's best efforts (rank at the time), best rank first. */
+  efforts: PeriodEffort[];
+  trophies: Achievement[];
+  /** Explorer tiles (zoom 14) and squadratinhos (zoom 17) visited for the first time. */
+  explorerTiles: { tiles: number; squadratinhos: number };
+  /** Goals of the period's length and daily goals, in the athlete's order. */
+  goals: PeriodGoal[];
+  /** Fitness and form at the end of the day before the period and at its end (or `asOf`); null without any load. */
+  fitness: { start: FitnessPoint; end: FitnessPoint } | null;
+  rings: RingDays | null;
+  /** Averages of the period (sleep, resting heart rate, HRV …) and of the previous period (`prev`). */
+  health: YearHealth;
+}
