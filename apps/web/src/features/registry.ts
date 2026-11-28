@@ -1,9 +1,9 @@
-import type { ComponentType } from 'react';
+import { lazy, type ComponentType, type LazyExoticComponent } from 'react';
 import type { RouteObject } from 'react-router';
-import type { DataSourcesInfo } from '@cadence/shared';
+import type { DataSourcesInfo, WorkoutDetail } from '@cadence/shared';
 import type { Dictionary } from '@/lib/i18n';
 import { commonMessages } from '@/lib/messages';
-import type { DashboardWidget, FeatureModule } from './types';
+import type { ActivityCard, ActivityCardProps, DashboardWidget, FeatureModule } from './types';
 import activities from './activities';
 import progress from './progress';
 import consistency from './consistency';
@@ -71,4 +71,41 @@ export function withDashboardWidgets(route: RouteObject): RouteObject {
   const lazy = route.lazy;
   if (!route.index || typeof lazy !== 'function') return route;
   return { ...route, lazy: () => Promise.all([lazy(), loadWidgets()]).then(([r]) => r) } as RouteObject;
+}
+
+/** The activity page's cards of all features, in page order. */
+export const activityCards: ActivityCard[] = featureModules
+  .flatMap((f) => f.activityCards ?? [])
+  .sort((a, b) => a.order - b.order);
+
+/** The cards shown for this activity. */
+export const activityCardsFor = (w: WorkoutDetail, cards: ActivityCard[] = activityCards): ActivityCard[] =>
+  cards.filter((c) => !c.available || c.available(w));
+
+type CardComponent = LazyExoticComponent<ComponentType<ActivityCardProps>>;
+
+const cardComponents = new Map<ActivityCard, CardComponent>();
+
+/**
+ * The component of an activity card as React.lazy, made once per card, so the activity page renders it inside
+ * <Suspense> and loads its code on first use.
+ */
+export function activityCardComponent(card: ActivityCard): CardComponent {
+  let component = cardComponents.get(card);
+  if (!component) {
+    component = lazy(() => loadActivityCard(card));
+    cardComponents.set(card, component);
+  }
+  return component;
+}
+
+/** Loads a card's code for React.lazy. After a failed load the card gets a new lazy component: the next page tries again. */
+export function loadActivityCard(card: ActivityCard): Promise<{ default: ComponentType<ActivityCardProps> }> {
+  return card.component().then(
+    (c) => ({ default: c }),
+    (e: unknown) => {
+      cardComponents.delete(card);
+      throw e;
+    },
+  );
 }

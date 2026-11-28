@@ -1,6 +1,6 @@
 /**
- * Widgets of the "maps" feature: `ExplorerWidget` on the dashboard (registered in ./index.tsx) and
- * `WorkoutMapsCard` on the activity page (placed by the activities feature).
+ * Widgets of the "maps" feature: `ExplorerWidget` on the dashboard and `WorkoutMapsCard` on the activity page (both
+ * registered in ./index.tsx).
  * Each widget renders its own <Card> and fetches its own data; return null when there is nothing to show.
  */
 import { Link } from 'react-router';
@@ -10,6 +10,7 @@ import { Badge, Card, CardHeader, Delta, ErrorState, Skeleton, Stat, Table, TD, 
 import { useApi } from '@/lib/api';
 import { speedLabelKey, useFormat } from '@/lib/format';
 import { useI18n, useT } from '@/lib/i18n';
+import type { ActivityCardProps } from '../types';
 import { routeTitle } from './lib/routeName';
 
 /** Explorer tiles at a glance: visited tiles, max square and the tiles that are new this month. */
@@ -78,7 +79,8 @@ export function ExplorerWidget() {
  * Route and segment efforts of one activity (GET /api/maps/workouts/:id): the recurring route it belongs to with
  * this activity's rank there, and every segment it crossed with time, pace, heart rate and rank (PR medal).
  */
-export function WorkoutMapsCard({ workoutId, sport }: { workoutId: number; sport: string }) {
+export function WorkoutMapsCard({ w }: ActivityCardProps) {
+  const { id: workoutId, sport } = w;
   const t = useT();
   const fmt = useFormat();
   const { lang } = useI18n();
