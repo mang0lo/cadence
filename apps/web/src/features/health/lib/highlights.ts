@@ -23,7 +23,7 @@ export interface HighlightFormat {
   duration: (s: number) => string;
   pct: (fraction: number) => string;
   day: (day: string) => string;
-  /** A range of days ("9 – 11 May 2025", "24 Jul 2025 – 12 May 2026"): fmt.dayRange. */
+  /** A range of days ("9 May – 11 May 2025", "24 Jul 2025 – 12 May 2026"): fmt.dayRange. */
   range: (from: string, to: string) => string;
   weight: (kg: number) => string;
   sport: (sport: string) => string;
