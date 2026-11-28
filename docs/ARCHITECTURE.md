@@ -253,7 +253,7 @@ Each product area is a vertical slice with three parts that a single owner can c
 | Part | Location | Registered in |
 | --- | --- | --- |
 | Server | `apps/server/src/features/<name>/index.ts` default-exports a `Feature` (`migrations`, `routes`, `deriveSteps`, optional `keepOnReset`, `onReset`, `whatsNew`, `secretSettings`) | `features` in `apps/server/src/features/index.ts` |
-| Web | `apps/web/src/features/<name>/index.tsx` default-exports a `FeatureModule` (`name` = i18n namespace, `routes`, `nav`, `messages`, optional `widgets` and `whatsNew`); widget components live in `widgets.tsx` | `featureModules` in `apps/web/src/features/registry.ts` |
+| Web | `apps/web/src/features/<name>/index.tsx` default-exports a `FeatureModule` (`name` = i18n namespace, `routes`, `nav`, `messages`, optional `widgets`, `activityCards` and `whatsNew`); widget and card components live in `widgets.tsx` | `featureModules` in `apps/web/src/features/registry.ts` |
 | Contract | `packages/shared/src/features/<name>.ts` | `packages/shared/src/index.ts` |
 
 Routes of a feature are mounted under `/api/<name>`. Migration ids are prefixed `<name>_`, derive step ids `<name>.`.
@@ -274,6 +274,10 @@ migrations and derive steps (`connect` before `consistency`, so that `connect.co
   loads the component from the feature's `widgets.tsx` (`() => import('./widgets').then((m) => m.StreakWidget)`). The
   registry collects them sorted by `order` (`dashboardWidgets`); the dashboard shows each in an error boundary, and a
   widget renders its own `Card` (or nothing when there is nothing to show).
+- **Activity-page cards**: `FeatureModule.activityCards` works the same way for the activity page
+  (`{ id, order, component, available? }`, the component gets the workout detail). The page renders the cards of all
+  features in order, so no feature imports another one's components: maps adds *Route & segments*, health the *Body*
+  card (readiness, sleep and recovery before and after the activity, `GET /api/health/context?workoutId=`).
 
 ### Adding a feature module
 

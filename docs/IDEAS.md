@@ -10,12 +10,14 @@ but does not use, and how often people would use the feature. The score is *shar
 value (1–5) ÷ effort* (S = 1, M = 2, L = 4); it orders the list, it is not a measurement. Figures about "the sample"
 refer to the synthetic two-year export of `npm run sample`.
 
+**Done in 1.1.0**: ideas 1, 2, 7 and 8 (see the [CHANGELOG](../CHANGELOG.md)).
+
 Every idea keeps the existing rules: data stays on the machine, values in canonical units, athlete-scoped tables, a
 feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feature-module)), en + de texts.
 
 ## Ranked ideas
 
-### 1. Sleep score, sleep debt and tonight's sleep need (effort S)
+### 1. Sleep score, sleep debt and tonight's sleep need (effort S) — done in 1.1.0
 
 - **What**: every night — past ones too, from Apple, COROS or another sleep app — gets a 0–100 score from three parts:
   duration against the sleep goal (50 points), bedtime consistency against the median of the last 14 nights (30) and
@@ -36,7 +38,7 @@ feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feat
   It is the health number Apple, Garmin, Fitbit and Oura put first, and Apple's own sleep score is not part of the
   export, so Cadence has to compute it. Score ≈ 65 % × 4 ÷ 1 = 2.6.
 
-### 2. Readiness and recovery around every activity (effort S)
+### 2. Readiness and recovery around every activity (effort S) — done in 1.1.0
 
 - **What**: a "Body" card on the activity page. *Before*: that morning's readiness (score and band), the night before
   (asleep against the goal, and the score from #1) and HRV / resting heart rate against the personal baseline.
@@ -129,7 +131,7 @@ feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feat
   HIIT (about a sixth of the sample's activities) finally get a real training load. Score ≈ 50 % × 3 ÷ 2 = 0.75,
   ranked above #7 at the same score because it also corrects the load model.
 
-### 7. Week and month in review (effort M)
+### 7. Week and month in review (effort M) — done in 1.1.0
 
 - **What**: a review page for every finished week and month, with previous / next: totals against the previous
   period and the 4-week / 3-month average, by sport; each day with its activities and notes; the biggest activity, new
@@ -145,7 +147,7 @@ feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feat
   WHOOP all send weekly reports. Today there is a year in review, a four-number weekly snapshot widget and bare totals
   in Progress → Compare. Score ≈ 50 % × 3 ÷ 2 = 0.75.
 
-### 8. Trends, highlights and health bests (effort M)
+### 8. Trends, highlights and health bests (effort M) — done in 1.1.0
 
 - **What**: a *Trends* card on the Health page compares the last 90 days with the last 365 for resting heart rate,
   HRV, VO2max, steps, walking speed, sleep, running pace and pace at the same heart rate. A dashboard *Highlights*
