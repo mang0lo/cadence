@@ -1,5 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { decodeHealthHighlight, type HealthHighlight, type ImportHighlight } from '@cadence/shared';
+import { decodeHealthHighlight, encodeHealthHighlight, type HealthHighlight, type ImportHighlight } from '@cadence/shared';
 import { run } from '../src/db/db';
 import { healthWhatsNew } from '../src/features/health/whats-new';
 import { importSummary } from '../src/import/summary';
@@ -76,5 +76,27 @@ describe("health: what's new after an import", () => {
     const health = s.highlights.filter((h: ImportHighlight) => h.feature === 'health');
     expect(health.map((h) => h.kind)).toEqual(['best', 'deviation']);
     expect(health.every((h) => h.workoutId === null && decodeHealthHighlight(h.data) !== null)).toBe(true);
+  });
+
+  it("does not list a best of the previous export's own day again", () => {
+    // export N, taken on D at 21:30 (D not complete yet), listed the 7-day low that ends on D
+    const best = whatsNew().find((h) => h.id === 'best:restingHr7d')!;
+    expect(best.day).toBe(D);
+    const summary = { count: 0, initial: false, sports: [], fromDay: null, toDay: null, latest: [] };
+    const listed = { feature: 'health', kind: 'best', workoutId: null, data: encodeHealthHighlight(best) };
+    run(
+      fx.db,
+      `INSERT INTO import_jobs (id, athlete_id, kind, status, stats, created_at, finished_at)
+       VALUES ('job-n', 1, 'import', 'done', ?, unixepoch(), unixepoch())`,
+      [JSON.stringify({ exportDate: `${D} 21:30:00 +0200`, summary: { ...summary, highlights: [listed] } })],
+    );
+    // the next export brings a week of higher values: the low that ends on D stays the best
+    for (let i = 1; i <= 7; i++) fx.daily(RHR, addDays(D, i), 56);
+    fx.rec(fx.T.rhr!, `${addDays(D, 7)}T07:00:00+02:00`, `${addDays(D, 7)}T07:00:00+02:00`, { value: 56, tz: 120 });
+    fx.refreshStats();
+    expect(whatsNew().map((h) => h.id)).not.toContain('best:restingHr7d');
+    // N's summary without it (an older version, or N did not list it): a best of N's incomplete day is news
+    run(fx.db, "UPDATE import_jobs SET stats = json_remove(stats, '$.summary') WHERE id = 'job-n'");
+    expect(whatsNew().map((h) => h.id)).toContain('best:restingHr7d');
   });
 });
