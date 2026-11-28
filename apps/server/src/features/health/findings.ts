@@ -171,13 +171,14 @@ export function recentBests(input: BestsInput): HealthHighlight[] {
   });
 }
 
-export function buildHighlights(db: Db, athleteId: number): HealthHighlightsResponse {
+/** The highlights of the latest data; `bests: false` leaves the recent bests out ("What's new" judges bests itself). */
+export function buildHighlights(db: Db, athleteId: number, opts: { bests?: boolean } = {}): HealthHighlightsResponse {
   const loaded = loadTrendSeries(db, athleteId);
   if (!loaded.asOf) return { asOf: null, highlights: [] };
   const items = [
     ...trendHighlights(loaded),
     ...volumeHighlights(db, athleteId, loaded.trainingEnd ?? loaded.asOf),
-    ...recentBests(loadBestsInput(db, athleteId, loaded.asOf)),
+    ...(opts.bests === false ? [] : recentBests(loadBestsInput(db, athleteId, loaded.asOf))),
   ];
   return { asOf: loaded.asOf, highlights: rankHighlights(items) };
 }

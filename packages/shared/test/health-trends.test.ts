@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest';
-import { blockMeans, extremeRollingMean, longestStreak, shiftDay, type DayValue } from '@cadence/shared';
+import {
+  blockMeans,
+  decodeHealthHighlight,
+  encodeHealthHighlight,
+  extremeRollingMean,
+  longestStreak,
+  shiftDay,
+  type DayValue,
+  type HealthHighlight,
+} from '@cadence/shared';
 
 const series = (start: string, values: (number | null)[]): DayValue[] =>
   values.flatMap((v, i) => (v === null ? [] : [{ day: shiftDay(start, i), value: v }]));
@@ -30,5 +39,26 @@ describe('health trend helpers', () => {
     expect(b.map((x) => x.mean)).toEqual([60, 55, 50, null]);
     expect(b[0]).toMatchObject({ fromDay: '2026-02-15', toDay: '2026-02-21', n: 7 });
     expect(b[3]).toMatchObject({ fromDay: '2026-01-25', toDay: '2026-01-31', n: 0 });
+  });
+});
+
+describe('health highlights in an import summary', () => {
+  it('survive the flat data of an import highlight', () => {
+    const h: HealthHighlight = {
+      id: 'deviation:restingHr',
+      kind: 'deviation',
+      message: 'deviationBelow',
+      key: 'restingHr',
+      metric: 'HKQuantityTypeIdentifierRestingHeartRate',
+      tone: 'good',
+      score: 3.2,
+      day: '2026-06-30',
+      values: { diff: -4.2, usual: 55, weeks: 3, fromDay: '2026-06-10', hrLo: null },
+    };
+    const data = encodeHealthHighlight(h);
+    expect(data['v.weeks']).toBe(3);
+    expect(decodeHealthHighlight(data)).toEqual(h);
+    expect(decodeHealthHighlight({ ...data, kind: 'unknown' })).toBeNull();
+    expect(decodeHealthHighlight({ key: 'x' })).toBeNull();
   });
 });

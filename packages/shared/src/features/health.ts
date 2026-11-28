@@ -788,3 +788,48 @@ export interface HealthBestsResponse {
   asOf: string | null;
   bests: HealthBest[];
 }
+
+/** Flat data of an import highlight ("What's new", feature 'health'): a HealthHighlight with its values as `v.<name>`. */
+export type HealthHighlightData = Record<string, string | number | boolean | null>;
+
+export function encodeHealthHighlight(h: HealthHighlight): HealthHighlightData {
+  const data: HealthHighlightData = {
+    id: h.id,
+    kind: h.kind,
+    message: h.message,
+    key: h.key,
+    metric: h.metric,
+    tone: h.tone,
+    score: h.score,
+    day: h.day,
+  };
+  for (const [k, v] of Object.entries(h.values)) data[`v.${k}`] = v;
+  return data;
+}
+
+const HIGHLIGHT_KINDS: readonly string[] = ['deviation', 'trend', 'volume', 'best'];
+const TONES: readonly string[] = ['good', 'bad', 'neutral'];
+
+/** The HealthHighlight of an import highlight's data; null when it is not one (an older or unknown shape). */
+export function decodeHealthHighlight(data: HealthHighlightData): HealthHighlight | null {
+  const str = (k: string) => (typeof data[k] === 'string' ? (data[k] as string) : null);
+  const kind = str('kind');
+  const tone = str('tone');
+  const [id, message, key, metric, day] = [str('id'), str('message'), str('key'), str('metric'), str('day')];
+  if (!kind || !HIGHLIGHT_KINDS.includes(kind) || !tone || !TONES.includes(tone) || !id || !message || !key || !metric || !day)
+    return null;
+  const values: HealthHighlight['values'] = {};
+  for (const [k, v] of Object.entries(data))
+    if (k.startsWith('v.') && (typeof v === 'string' || typeof v === 'number' || v === null)) values[k.slice(2)] = v;
+  return {
+    id,
+    kind: kind as HealthHighlight['kind'],
+    message,
+    key,
+    metric,
+    tone: tone as HealthHighlight['tone'],
+    score: typeof data.score === 'number' ? data.score : 0,
+    day,
+    values,
+  };
+}
