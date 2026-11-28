@@ -1,6 +1,10 @@
 import type { Dictionary } from '@/lib/i18n';
+import { activity } from './activity';
 
-/** Daily readiness: page, factor list, charts, dashboard widget. Reason codes from the API map onto `reasons`. */
+/**
+ * Daily readiness: page, factor list, charts, dashboard widget and the Body card on the activity page (`activity`).
+ * Reason codes from the API map onto `reasons`.
+ */
 export const readiness: Dictionary = {
   en: {
     subtitle: 'How recovered you are – estimated from HRV, resting heart rate, sleep and training load',
@@ -139,6 +143,7 @@ export const readiness: Dictionary = {
       details: 'Details',
     },
     overview: { title: 'Readiness', open: 'Open readiness' },
+    activity: activity.en,
   },
   de: {
     subtitle: 'Wie erholt du bist – geschätzt aus HRV, Ruhepuls, Schlaf und Trainingsbelastung',
@@ -281,5 +286,6 @@ export const readiness: Dictionary = {
       details: 'Details',
     },
     overview: { title: 'Erholung', open: 'Erholung öffnen' },
+    activity: activity.de,
   },
 };

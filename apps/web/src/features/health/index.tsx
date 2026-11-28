@@ -35,6 +35,10 @@ const feature: FeatureModule = {
       available: (s) => s.ecgCount > 0,
     },
   ],
+  // readiness, sleep and recovery the mornings before and after an activity, on its page
+  activityCards: [
+    { id: 'body', order: 20, component: () => import('./components/activity/BodyCard').then((m) => m.BodyCard) },
+  ],
   widgets: [
     { id: 'readiness', order: 20, component: () => widgets().then((m) => m.ReadinessWidget) },
     { id: 'health', order: 80, component: () => widgets().then((m) => m.HealthSnapshotCard) },

@@ -23,14 +23,14 @@ const workout = (over: Partial<WorkoutDetail> = {}) => ({ id: 7, sport: 'run', h
 
 describe('activity cards', () => {
   it('come in the page order', () => {
-    expect(activityCards.map((c) => c.id)).toEqual(['maps']);
+    expect(activityCards.map((c) => c.id)).toEqual(['maps', 'body']);
   });
 
   it('are registered by the feature that owns them, with unique ids and orders', () => {
     const owners = featureModules.flatMap((f) => (f.activityCards ?? []).map((c) => [c.id, f.name] as const));
     expect(new Set(owners.map(([id]) => id)).size).toBe(owners.length);
     expect(new Set(activityCards.map((c) => c.order)).size).toBe(activityCards.length);
-    expect(Object.fromEntries(owners)).toEqual({ maps: 'maps' });
+    expect(Object.fromEntries(owners)).toEqual({ maps: 'maps', body: 'health' });
   });
 
   it('each load their component', async () => {
@@ -39,8 +39,9 @@ describe('activity cards', () => {
 
   it('leave out a card that has nothing to show for the activity', () => {
     expect(activityCardsFor(workout()).map((c) => c.id)).toContain('maps');
-    // routes and segments need a GPS track
-    expect(activityCardsFor(workout({ hasRoute: false })).map((c) => c.id)).not.toContain('maps');
+    // routes and segments need a GPS track; readiness and sleep are there for every activity (the card hides itself
+    // without them)
+    expect(activityCardsFor(workout({ hasRoute: false })).map((c) => c.id)).toEqual(['body']);
     const any: ActivityCard = { id: 'any', order: 1, component: async () => () => null };
     expect(activityCardsFor(workout({ hasRoute: false }), [any])).toEqual([any]);
   });
