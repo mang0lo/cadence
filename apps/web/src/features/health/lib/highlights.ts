@@ -58,6 +58,14 @@ export function trendChange(
   return { value: trend.recent - trend.baseline, good: trend.better };
 }
 
+/** i18n key of a trend's direction: runs (speeds) get faster or slower, the other measures rise or fall. */
+export function directionKey(trend: Pick<HealthTrend, 'metric' | 'direction'>): string {
+  if (trend.direction === null) return 'health.trends.direction.none';
+  if (trend.metric === RUNS && trend.direction !== 'stable')
+    return trend.direction === 'up' ? 'health.trends.faster' : 'health.trends.slower';
+  return `health.trends.direction.${trend.direction}`;
+}
+
 /** The best's value as text: a 7-day mean or VO₂max with its unit, days in a row, or the milestone. */
 export function bestValue(f: HighlightFormat, b: Pick<HealthBest, 'key' | 'metric' | 'value'>): string {
   if (b.key === 'stepStreak') return f.t('health.bests.stepDays', { count: b.value });

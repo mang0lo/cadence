@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 import { ArrowDownRight, ArrowUpRight, Trophy } from 'lucide-react';
 import type { HealthHighlight } from '@cadence/shared';
-import { cn } from '@/components/ui';
+import { Badge, cn } from '@/components/ui';
 import { speedFormat, useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SportIcon, sportLabel } from '@/lib/sports';
@@ -72,7 +72,14 @@ export function HighlightList({ items, className }: { items: HealthHighlight[]; 
           <li key={h.id} className="flex items-start gap-2.5 py-2 text-sm">
             <HighlightIcon h={h} />
             <span className="min-w-0 flex-1">
-              <span className="block text-fg">{text}</span>
+              <span className="block text-fg">
+                {text}
+                {h.kind === 'best' && (
+                  <Badge tone="accent" className="ml-1.5 align-text-bottom">
+                    {f.t('health.highlights.newBest')}
+                  </Badge>
+                )}
+              </span>
               {detail && <span className="block text-xs text-fg-3">{detail}</span>}
             </span>
           </li>

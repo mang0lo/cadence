@@ -1,7 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import type { HealthBest, HealthHighlight } from '@cadence/shared';
 import { messages } from '@/features/health/messages';
-import { bestDetail, bestValue, highlightText, trendChange, type HighlightFormat } from '@/features/health/lib/highlights';
+import {
+  bestDetail,
+  bestValue,
+  directionKey,
+  highlightText,
+  trendChange,
+  type HighlightFormat,
+} from '@/features/health/lib/highlights';
 import { createT, type Lang } from '@/lib/i18n';
 
 /** Plain formatters: the wording, not the number formats, is under test. */
@@ -124,6 +131,15 @@ describe('health highlight wording', () => {
     expect(trendChange({ metric: 'runs', recent: 3.125, baseline: 2.941, better: 'up' }, paceSeconds)).toEqual({ value: -20, good: 'down' });
     expect(trendChange({ metric: 'x', recent: 51, baseline: 54, better: 'down' }, paceSeconds)).toEqual({ value: -3, good: 'down' });
     expect(trendChange({ metric: 'x', recent: null, baseline: 54, better: 'down' }, paceSeconds)).toBeNull();
+  });
+
+  it('names the direction of a trend, faster or slower for runs', () => {
+    const t = format('en').t;
+    expect(t(directionKey({ metric: 'runs', direction: 'up' }))).toBe('Faster');
+    expect(t(directionKey({ metric: 'runs', direction: 'down' }))).toBe('Slower');
+    expect(t(directionKey({ metric: 'runs', direction: 'stable' }))).toBe('Stable');
+    expect(t(directionKey({ metric: 'HKQuantityTypeIdentifierVO2Max', direction: 'up' }))).toBe('Rising');
+    expect(format('de').t(directionKey({ metric: 'sleep', direction: null }))).toBe('Zu wenig Daten');
   });
 });
 
