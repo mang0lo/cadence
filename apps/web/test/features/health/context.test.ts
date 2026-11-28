@@ -11,7 +11,7 @@ import {
   type SleepNight,
 } from '@cadence/shared';
 import { messages } from '@/features/health/messages';
-import { CONTEXT_ROWS, contextRows, rangeTone } from '@/features/health/lib/context';
+import { CONTEXT_ROWS, contextRows, rangeTone, shownRange } from '@/features/health/lib/context';
 import { namespaces } from '@/features/registry';
 import { createT, type Messages } from '@/lib/i18n';
 
@@ -73,6 +73,30 @@ describe('the tone of a value outside its normal range', () => {
       expect(rangeTone('hrv', status)).toBeNull();
       expect(rangeTone('restingHr', status)).toBeNull();
     }
+  });
+});
+
+describe('a value and its normal range as the card writes them', () => {
+  const range = (low: number, high: number) => ({ low, high });
+
+  it('rounds the range like the value', () => {
+    expect(shownRange(53, range(51.2, 54.3), 'within', 0)).toEqual({ digits: 0, value: 53, low: 51, high: 54 });
+    expect(shownRange(57.4, range(52.1, 62.6), 'within', 0)).toEqual({ digits: 0, value: 57, low: 52, high: 63 });
+  });
+
+  it('rounds the bound a value outside the range crossed inwards, so the value never sits on that edge', () => {
+    // resting heart rate 51 against 51.2–54.3: "51 bpm · below 52–54 bpm", not "below 51–54"
+    expect(shownRange(51, range(51.2, 54.3), 'low', 0)).toEqual({ digits: 0, value: 51, low: 52, high: 54 });
+    expect(shownRange(55, range(51.2, 54.6), 'high', 0)).toEqual({ digits: 0, value: 55, low: 51, high: 54 });
+    expect(shownRange(64, range(52.3, 62.1), 'high', 0)).toEqual({ digits: 0, value: 64, low: 52, high: 62 });
+    // bounds already at the shown precision stay as they are
+    expect(shownRange(50, range(52, 62), 'low', 0)).toEqual({ digits: 0, value: 50, low: 52, high: 62 });
+    expect(shownRange(28.5, range(29, 31.3), 'low', 1)).toEqual({ digits: 1, value: 28.5, low: 29, high: 31.3 });
+  });
+
+  it('adds a decimal where rounding inwards is not enough', () => {
+    expect(shownRange(51.6, range(51.7, 62.3), 'low', 0)).toEqual({ digits: 1, value: 51.6, low: 51.7, high: 62.3 });
+    expect(shownRange(62.4, range(52, 62.3), 'high', 0)).toEqual({ digits: 1, value: 62.4, low: 52, high: 62.3 });
   });
 });
 

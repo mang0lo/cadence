@@ -17,13 +17,13 @@ import {
   Timer,
   type LucideIcon,
 } from 'lucide-react';
-import type { HealthContext, HealthContextMorning, HealthContextValue } from '@cadence/shared';
+import { autoDigits, type HealthContext, type HealthContextMorning, type HealthContextValue } from '@cadence/shared';
 import { Card, CardHeader, ProgressBar, cn } from '@/components/ui';
 import { useApi } from '@/lib/api';
 import { useFormat } from '@/lib/format';
 import { useT } from '@/lib/i18n';
 import type { ActivityCardProps } from '../../../types';
-import { contextRows, rangeTone, type ContextRow } from '../../lib/context';
+import { contextRows, rangeTone, shownRange, type ContextRow } from '../../lib/context';
 import { useMetricFormat } from '../../lib/metrics';
 import { ReadinessBandBadge } from '../readiness/ReadinessRing';
 
@@ -52,21 +52,29 @@ const missing = <span className="text-fg-3">–</span>;
 /** HRV or resting heart rate with its normal range; outside it an arrow and the status color (never color alone). */
 function BaselineValue({ row, v }: { row: 'hrv' | 'restingHr'; v: HealthContextValue }) {
   const t = useT();
+  const fmt = useFormat();
   const m = useMetricFormat();
+  const k = (key: string, vars?: Record<string, string>) => t(`health.readiness.activity.range.${key}`, vars);
   const r = v.range;
-  const range = r && `${m.plain(v.metric, r.low)}–${m.value(v.metric, r.high)}`;
+  if (!r) return <Value hint={k('building')}>{m.value(v.metric, v.value)}</Value>;
+  // value and range in display units, rounded alike – the bound a value outside the range crossed inwards
+  const s = m.spec(v.metric);
+  const value = s.convert(v.value);
+  const digits = s.digits ?? autoDigits(value);
+  const shown = shownRange(value, { low: s.convert(r.low), high: s.convert(r.high) }, v.status, digits);
+  const num = (x: number) => fmt.num(x, shown.digits);
+  const unit = (text: string) => (s.unit ? `${text} ${s.unit}` : text);
+  const range = unit(`${num(shown.low)}–${num(shown.high)}`);
   const tone = rangeTone(row, v.status);
+  const toneClass = tone === 'critical' ? 'text-critical-fg' : tone === 'good' ? 'text-good-fg' : undefined;
   const Icon = v.status === 'low' ? ArrowDownRight : ArrowUpRight;
-  const hint =
-    range === null ? (
-      t('health.readiness.activity.range.building')
-    ) : (
-      <span className={cn('inline-flex items-start gap-0.5', tone === 'critical' && 'text-critical-fg', tone === 'good' && 'text-good-fg')}>
-        {tone && <Icon size={13} className="mt-px shrink-0" aria-hidden />}
-        {t(`health.readiness.activity.range.${v.status ?? 'within'}`, { range })}
-      </span>
-    );
-  return <Value hint={hint}>{m.value(v.metric, v.value)}</Value>;
+  const hint = (
+    <span className={cn('inline-flex items-start gap-0.5', toneClass)}>
+      {tone && <Icon size={13} className="mt-px shrink-0" aria-hidden />}
+      {k(v.status ?? 'within', { range })}
+    </span>
+  );
+  return <Value hint={hint}>{unit(num(shown.value))}</Value>;
 }
 
 type Side = 'before' | 'after';
