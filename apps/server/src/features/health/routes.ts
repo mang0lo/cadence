@@ -9,6 +9,7 @@ import { registerHeartRoutes } from './heart-routes';
 import { registerMetricRoutes } from './metric-routes';
 import { registerReadinessRoutes } from './readiness-routes';
 import { registerSleepRoutes } from './sleep-routes';
+import { registerTrendsRoutes } from './trends-routes';
 import { checkDayOrder, dayParam, getHealthSettings, putHealthSettings } from './util';
 
 const dailyQuery = z.object({
@@ -49,4 +50,5 @@ export default async function healthRoutes(app: FastifyInstance) {
   registerMetricRoutes(app);
   registerEcgRoutes(app);
   registerReadinessRoutes(app);
+  registerTrendsRoutes(app);
 }

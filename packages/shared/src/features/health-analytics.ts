@@ -239,3 +239,90 @@ export function leanMassSeries(weight: readonly DayValue[], bodyFat: readonly Da
   }
   return out;
 }
+
+export interface DayWindow {
+  value: number;
+  /** First and last calendar day of the window (or streak). */
+  fromDay: string;
+  day: string;
+}
+
+/**
+ * Lowest ('min') or highest ('max') trailing mean over `windowDays` calendar days that hold at least `minPoints`
+ * values (rollingMeanByDay); the first window that reaches it. `points` sorted ascending by day.
+ */
+export function extremeRollingMean(
+  points: readonly DayValue[],
+  windowDays: number,
+  minPoints: number,
+  mode: 'min' | 'max',
+): DayWindow | null {
+  const means = rollingMeanByDay(points, windowDays, minPoints);
+  let best: DayWindow | null = null;
+  for (let i = 0; i < means.length; i++) {
+    const m = means[i];
+    if (m === null || m === undefined) continue;
+    if (!best || (mode === 'min' ? m < best.value : m > best.value)) {
+      const day = points[i]!.day;
+      best = { value: m, fromDay: shiftDay(day, -(windowDays - 1)), day };
+    }
+  }
+  return best;
+}
+
+/**
+ * Longest run of consecutive calendar days whose value passes `ok` (a day without a point breaks it); the first of
+ * equally long runs. `value` = its length in days. `points` sorted ascending by day, one per day.
+ */
+export function longestStreak(points: readonly DayValue[], ok: (value: number) => boolean): DayWindow | null {
+  let best: DayWindow | null = null;
+  let start: string | null = null;
+  let len = 0;
+  let prev: number | null = null;
+  for (const p of points) {
+    const n = dayNumber(p.day);
+    if (!ok(p.value)) {
+      start = null;
+      len = 0;
+    } else {
+      if (start !== null && prev !== null && n === prev + 1) len++;
+      else {
+        start = p.day;
+        len = 1;
+      }
+      if (!best || len > best.value) best = { value: len, fromDay: start, day: p.day };
+    }
+    prev = n;
+  }
+  return best;
+}
+
+export interface BlockMean {
+  fromDay: string;
+  toDay: string;
+  mean: number | null;
+  /** Values in the block. */
+  n: number;
+}
+
+/**
+ * Means of consecutive blocks of `blockDays` calendar days ending on `end`, newest first (block 0 ends on `end`).
+ * A block with fewer than `minPoints` values has no mean.
+ */
+export function blockMeans(
+  points: readonly DayValue[],
+  end: string,
+  blockDays: number,
+  count: number,
+  minPoints = 1,
+): BlockMean[] {
+  const out: BlockMean[] = [];
+  for (let b = 0; b < count; b++) {
+    const toDay = shiftDay(end, -b * blockDays);
+    const fromDay = shiftDay(toDay, -(blockDays - 1));
+    const vals: number[] = [];
+    for (const p of points) if (p.day >= fromDay && p.day <= toDay) vals.push(p.value);
+    out.push({ fromDay, toDay, mean: vals.length >= minPoints ? mean(vals) : null, n: vals.length });
+  }
+  return out;
+}
