@@ -616,7 +616,16 @@ export function evaluateAchievements(defs: AchievementDef[], input: EvalInput): 
  * trophy is earned.
  */
 export function contributionsOf(d: AchievementDef, input: EvalInput): Contributions {
+  return listOf(d, prepare(input));
+}
+
+/** The evaluation of one trophy and what counts for it, from one reading of the history. */
+export function detailOf(d: AchievementDef, input: EvalInput): { result: EvalResult; contributions: Contributions } {
   const f = prepare(input);
+  return { result: evaluate(d, f), contributions: listOf(d, f) };
+}
+
+function listOf(d: AchievementDef, f: Facts): Contributions {
   const listed = (e: Entry, total: number | null, earning: boolean): ContributionEntry => ({ ...e, total, earning });
   switch (d.kind) {
     case 'activities':

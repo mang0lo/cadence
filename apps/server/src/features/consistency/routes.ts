@@ -1,4 +1,4 @@
-/** /api/consistency — streaks, calendar, goals, trophies, week / month and year in review. */
+/** /api/consistency — streaks, calendar, goals, trophies (and what counts for each), week / month and year in review. */
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import {
@@ -14,6 +14,7 @@ import {
   type PunchcardResponse,
   type StreakSummary,
   type TrophiesResponse,
+  type TrophyDetail,
   type YearReview,
 } from '@cadence/shared';
 import { badRequest, notFound } from '../../lib/http';
@@ -24,7 +25,7 @@ import { isFeasible, metricFits, PERIOD_DAYS_MAX } from './goals';
 import { createGoal, deleteGoal, getGoal, goalsResponse, setGoalCheck, updateGoal } from './goals-service';
 import { calendar, dayDetail, getPrefs, overview, punchcard, setPrefs, streakSummary } from './overview';
 import { periodReview } from './review';
-import { trophiesResponse } from './trophies';
+import { trophiesResponse, trophyDetail } from './trophies';
 import { yearReview } from './year';
 
 // a day of the calendar (lib/time parseDay rejects 2026-02-30)
@@ -50,6 +51,13 @@ const calendarQuery = z
   });
 
 const punchcardQuery = z.object({ year: z.union([year, z.literal('all')]).optional() });
+
+/** A trophy's key ('early_bird.10', 'longest.ride.160934.4') and a page of what counts for it. */
+const trophyParams = z.object({ key: z.string().min(1).max(100) });
+const trophyQuery = z.object({
+  limit: z.coerce.number().int().min(1).max(500).default(50),
+  offset: z.coerce.number().int().min(0).max(1_000_000).default(0),
+});
 
 const reviewQuery = z.object({
   period: z.enum(['week', 'month']).default('week'),
@@ -182,6 +190,15 @@ export default async function consistencyRoutes(app: FastifyInstance) {
   app.get('/trophies', async (req): Promise<TrophiesResponse> => {
     const q = todayQuery.parse(req.query);
     return trophiesResponse(app.db, req.athleteId, q.today);
+  });
+
+  /** One trophy and what counts for it (activities, days, weeks, weekends or challenges), paged. */
+  app.get('/trophies/:key', async (req): Promise<TrophyDetail> => {
+    const { key } = trophyParams.parse(req.params);
+    const page = trophyQuery.parse(req.query);
+    const detail = trophyDetail(app.db, req.athleteId, key, page);
+    if (!detail) throw notFound('Trophy');
+    return detail;
   });
 
   app.get('/year/:year', async (req): Promise<YearReview> => {
