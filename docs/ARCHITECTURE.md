@@ -161,7 +161,7 @@ registration order — and recorded in `_migrations`; ids (`<feature>_<nnn>_<wha
 
 Version constants make stored results stale when their computation changes; bump the right one:
 
-- `DERIVE_VERSION` (`derive/context.ts`, now 4): workouts derived by an older version are added to every derive, and
+- `DERIVE_VERSION` (`derive/context.ts`, now 5): workouts derived by an older version are added to every derive, and
   the server queues a full rebuild at startup (`origin: 'upgrade'`).
 - `STREAMS_VERSION` (`derive/context.ts`): format of `workout_streams`.
 - `EFFORT_VERSION` (`derive/effort.ts`): part of the stored effort basis (`core.effortBasis`); a change recomputes zones
@@ -189,6 +189,15 @@ Version constants make stored results stale when their computation changes; bump
    queued or running: the running job alone (`GET /api/import/jobs/:id`), the whole list (`GET /api/import/jobs`)
    while jobs only wait and at least every 15 s. Otherwise it asks every 15 s (and on window focus) for the newest job
    (`?limit=1`) and loads the list only when that one changed.
+
+**Ski lifts**: for lift-served sports (`SportInfo.lifts`: alpine skiing, snowboarding) `core.workouts` finds the lift
+rides in the track (`detectLifts` in `packages/shared/src/track.ts`: ≥ 0.4 m/s up for ≥ 60 s and ≥ 40 m on the elevation
+smoothed over ±10 s, stops on the lift kept, never across a break) and stores them as `WorkoutStreams.lifts`. On a ride
+`moving` is 0 and `dist` stands still, as across a break: moving time, distance and speed are the runs'. Elevation gain
+and loss count outside the rides (`trackPieces`; `stitchElevation` for distance grids), the recorded ascent
+(`HKElevationAscended`, a FIT file's total ascent) is not used, the distance is never calibrated to the recorded one,
+and there are no km splits. The activity analysis adds the runs and lifts (`ActivityAnalysis.snow`) and leaves out
+decoupling and efficiency; the UI shows the descent (`shownElevation`).
 
 **FIT files** (other watches): the same job imports a `.fit` file, a folder of them or a zip without `export.xml`
 (`src/import/fit`, Garmin's `@garmin/fitsdk` decoder). Each file becomes a workout (`ext_key` `fit:<serial>:<start>`)
@@ -494,12 +503,13 @@ then upload files to it instead of passing paths.
 
 `npm test` runs Vitest in every workspace that has a `test` script, all in a Node environment:
 
-- `packages/shared/test` — units, sports, health catalogue.
+- `packages/shared/test` — units, sports, health catalogue, lift detection.
 - `apps/server/test` (plus `src/**/*.test.ts`; forks pool, 60 s timeout) — API, importer, derive and feature tests.
   API tests (e.g. `test/api.test.ts`) generate data with `generateSample({ out, size: 'small', seed, endDate })` from
   `scripts/sample/generate`, then `loadConfig({ CADENCE_DATA_DIR: tmp, CADENCE_MODE: 'dev', LOG_LEVEL: 'silent' })`,
   `openDb` + `migrateAll`, `buildApp(config, db, { jobRunner: 'inline' })` and `app.inject(…)`; pin dates with
-  `?today=YYYY-MM-DD`. Fixtures: `test/health-fixture.ts`, `test/maps-fixtures.ts`, `test/fit-fixture.ts`. A few
+  `?today=YYYY-MM-DD`. Fixtures: `test/health-fixture.ts`, `test/maps-fixtures.ts`, `test/fit-fixture.ts`,
+  `test/ski-fixture.ts` (a ski day with lift rides, also as an Apple Health export). A few
   tests import DOM-free web helpers by relative path (`navOrder`, the share image layout).
 - `apps/web/test` — pure logic of `lib/`, `components/` and `features/*/lib` with the `@/` alias; no DOM, React
   components are not rendered (keep such logic in plain modules). Small fakes for MapLibre and React hooks live in
@@ -522,5 +532,6 @@ The everyday commands (`npm run dev`, `sample`, `import`, the checks) are in the
 | `npm run import -- <export.zip \| folder \| export.xml \| .fit> [--db path]` | Import + derive in-process into `CADENCE_DATA_DIR` or the given database |
 | `npm run coros-probe -w @cadence/server` | Saves raw Training Hub responses of the connected COROS account (the login stored in the data folder) to `connect/coros/probe-<day>.json` in the data folder. Read-only towards COROS; the file holds health data |
 | `cd apps/server && npx tsx scripts/bench-xml.ts <export.zip>` | Benchmark of the XML scanner |
+| `cd apps/server && npx tsx scripts/dev/ski-day.ts --db <copy>/cadence.db [--date YYYY-MM-DD]` | Imports a synthetic ski day (`test/ski-fixture.ts`) into a copy of a database for a browser check; refuses `data/` and `CADENCE_DATA_DIR` |
 | `npm install --no-save all-the-cities@3.1.0`, then `node apps/server/scripts/build-places.mjs <path to all-the-cities>` | Rebuilds the bundled gazetteer `apps/server/src/lib/places/places.bin.gz` (GeoNames, CC BY 4.0) |
 | `npm run format` | Prettier over the whole repository. Most files are not Prettier-formatted: format only the lines you change and never commit a whole-file reformat |

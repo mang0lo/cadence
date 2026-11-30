@@ -3,6 +3,20 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
+## [Unreleased]
+
+### Fixed
+
+- **Alpine skiing and snowboarding**: lift rides no longer count as climbing, moving time or distance. Cadence finds
+  them in the track (a ride climbs faster than a person does) and leaves them out of the activity and of every total
+  built from it: elevation goals, trophies, challenges, Progress and the reviews. A ski day shows its descent instead
+  of the elevation gain and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run)
+  in place of the climbs; its distance, moving time and speed are the runs'. It gets no km splits, aerobic decoupling
+  or efficiency any more. Cross-country skiing is unchanged. After the update Cadence recomputes every activity once in
+  the background.
+- **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
+  so altimeter noise is no climbing.
+
 ## [1.1.0] – 2026-11-28
 
 Cadence 1.1: a sleep score with sleep debt and tonight's sleep need, readiness and recovery around every activity, a
