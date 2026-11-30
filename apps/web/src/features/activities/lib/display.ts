@@ -183,16 +183,22 @@ export function keyStats(w: WorkoutSummary, fmt: Formatter, t: TFunction, max = 
   return out.slice(0, max);
 }
 
-/** The key numbers of a ski day's runs and lifts (analysis.snow) for its card. */
+/**
+ * The key numbers of a ski day's runs and lifts (analysis.snow) for its card; without lift rides (a ski tour recorded
+ * as alpine skiing) no lift numbers.
+ */
 export function snowStats(s: ActivitySnow, fmt: Formatter, t: TFunction): StatItem[] {
   const out: StatItem[] = [
     { key: 'runs', label: t('activities.snow.runs'), value: fmt.int(s.runs.length) },
     { key: 'descent', label: t('activities.stats.descent'), ...fmt.elevationParts(s.descentM) },
-    { key: 'lifts', label: t('activities.snow.lifts'), value: fmt.int(s.lifts.length) },
-    { key: 'liftAscent', label: t('activities.snow.liftAscent'), ...fmt.elevationParts(s.liftAscentM) },
-    { key: 'liftTime', label: t('activities.snow.liftTime'), value: fmt.duration(s.liftS) },
-    { key: 'moving', label: t('activities.stats.moving'), value: fmt.duration(s.movingS) },
   ];
+  if (s.lifts.length)
+    out.push(
+      { key: 'lifts', label: t('activities.snow.lifts'), value: fmt.int(s.lifts.length) },
+      { key: 'liftAscent', label: t('activities.snow.liftAscent'), ...fmt.elevationParts(s.liftAscentM) },
+      { key: 'liftTime', label: t('activities.snow.liftTime'), value: fmt.duration(s.liftS) },
+    );
+  out.push({ key: 'moving', label: t('activities.stats.moving'), value: fmt.duration(s.movingS) });
   if (s.maxRunDescentM !== null)
     out.push({ key: 'biggestRun', label: t('activities.snow.biggestRun'), ...fmt.elevationParts(s.maxRunDescentM) });
   if (s.maxRunDistanceM !== null)

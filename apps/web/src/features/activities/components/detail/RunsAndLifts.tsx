@@ -9,8 +9,8 @@ import { indexAtTime, type Prepared } from '../../lib/streams';
 import { StatList } from '../StatList';
 
 /**
- * Runs and lift rides of a lift-served activity (analysis.snow), in place of the climbs: the day's key numbers and one
- * row per run and ride. A row selects its stretch on the charts and the map.
+ * Runs and lift rides of a lift-served activity (analysis.snow): the day's key numbers and one row per run and ride
+ * (just "Runs" without a lift ride, e.g. a ski tour). A row selects its stretch on the charts and the map.
  */
 export function RunsAndLifts({
   w,
@@ -31,7 +31,7 @@ export function RunsAndLifts({
   return (
     <Card className="min-w-0">
       <CardHeader
-        title={t('activities.snow.title')}
+        title={snow.lifts.length ? t('activities.snow.title') : t('activities.snow.runs')}
         subtitle={t('activities.snow.subtitle', { count: snow.runs.length, descent: fmt.elevation(snow.descentM) })}
         icon={MountainSnow}
       />

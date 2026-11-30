@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { elevationGainLoss } from '../src/derive/metrics';
 import { buildStreams, toDto, type StreamInput } from '../src/derive/streams';
 import { analyzeActivity, toSeries, type AnalysisEvent } from '../src/features/activities/analysis';
-import { skiDay, skiTrack } from './ski-fixture';
+import { skiDay, skiTrack, type SkiDay, type SkiLeg } from './ski-fixture';
 
 const day = skiDay({ seed: 7 });
 const { truth } = day;
@@ -11,21 +11,21 @@ const near = (x: number | null | undefined, want: number, rel: number) => {
   expect(Math.abs(x! - want), `${x} vs ${want}`).toBeLessThanOrEqual(want * rel);
 };
 
+const input = (d: SkiDay): Omit<StreamInput, 'sport'> => ({
+  startTs: d.startTs,
+  endTs: d.endTs,
+  track: skiTrack(d),
+  hr: null,
+  power: null,
+  cadence: null,
+  steps: null,
+  distance: null,
+  appleDistanceM: null,
+  pauses: [],
+});
+
 function analyze(sport: string, events: AnalysisEvent[] = []) {
-  const inp: StreamInput = {
-    sport,
-    startTs: day.startTs,
-    endTs: day.endTs,
-    track: skiTrack(day),
-    hr: null,
-    power: null,
-    cadence: null,
-    steps: null,
-    distance: null,
-    appleDistanceM: null,
-    pauses: [],
-  };
-  const streams = toDto(buildStreams(inp)!);
+  const streams = toDto(buildStreams({ ...input(day), sport })!);
   return { streams, a: analyzeActivity({ sport, startTs: day.startTs, endTs: day.endTs, lapLengthM: null, streams, events }) };
 }
 
@@ -76,5 +76,25 @@ describe('the analysis of a ski day', () => {
 
   it('has no runs and lifts for other sports', () => {
     expect(analyze('nordic_ski').a.snow).toBeUndefined();
+  });
+
+  it('keeps the climbs of a ski tour recorded as alpine skiing (skinning up is no lift ride)', () => {
+    // a Garmin / COROS backcountry ski tour (FIT alpine skiing): 50 min skinning up at 0.22 m/s, a rest, one run down
+    const legs: SkiLeg[] = [];
+    for (let k = 0; k < 12; k++)
+      legs.push({ kind: 'run', s: 240, vz: 0.22, vh: 0.9, heading: 20 }, { kind: 'stand', s: 15, vz: 0, vh: 0.1, heading: 20 });
+    legs.push({ kind: 'stand', s: 600, vz: 0, vh: 0, heading: 0 }, { kind: 'run', s: 700, vz: -0.95, vh: 9, heading: 200 });
+    const tour = skiDay({ legs, seed: 3 });
+    const streams = toDto(buildStreams({ ...input(tour), sport: 'alpine_ski' })!);
+    const a = analyzeActivity({ sport: 'alpine_ski', startTs: tour.startTs, endTs: tour.endTs, lapLengthM: null, streams, events: [] });
+    expect(streams.lifts).toBeUndefined();
+    expect(a.snow!.lifts).toEqual([]);
+    expect(a.snow!.runs).toHaveLength(1);
+    // the web shows these next to the runs: the way up is the tour's climbing
+    near(
+      a.climbs.reduce((sum, c) => sum + c.gainM, 0),
+      tour.truth.climbM,
+      0.1,
+    );
   });
 });

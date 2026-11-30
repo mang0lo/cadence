@@ -107,6 +107,11 @@ describe('the runs-and-lifts card', () => {
     );
   });
 
+  it('has no lift numbers for a day without lift rides (a ski tour recorded as alpine skiing)', () => {
+    const tour = { ...snow, lifts: [], liftAscentM: 0, liftS: 0 };
+    expect(snowStats(tour, en, tEn).map((s) => s.key)).toEqual(['runs', 'descent', 'moving', 'biggestRun', 'longestRun']);
+  });
+
   it('counts its runs in the right plural form', () => {
     expect(tEn('activities.snow.subtitle', { count: 1, descent: '452 m' })).toBe('1 run · 452 m down');
     expect(tDe('activities.snow.subtitle', { count: 12, descent: '4.520 m' })).toBe('12 Abfahrten · 4.520 m bergab');
