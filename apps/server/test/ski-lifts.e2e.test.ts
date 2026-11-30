@@ -9,6 +9,7 @@ import type {
   ActivityListPage,
   ImportJob,
   Page,
+  PeriodReview,
   ProgressVolumeResponse,
   WorkoutDetail,
   WorkoutStreams,
@@ -120,5 +121,13 @@ describe('a ski day imported from Apple Health', () => {
     const year = await getJson<YearReview>('/api/consistency/year/2026?today=2026-12-31');
     expect(year.totals.elevationM).toBeLessThan(truth.climbM + 40);
     expect(year.biggestClimb?.elevationGainM ?? 0).toBeLessThan(truth.climbM + 40);
+  });
+
+  it('lists the ski day with its descent in the week in review', async () => {
+    const week = await getJson<PeriodReview>('/api/consistency/review?period=week&key=2026-W07&today=2026-02-20');
+    expect(week.totals.elevationM).toBeLessThan(truth.climbM + 40);
+    const w = week.days.flatMap((d) => d.workouts).find((x) => x.id === id);
+    near(w?.elevationLossM, truth.descentM, 0.04);
+    expect(w!.elevationGainM!).toBeLessThan(truth.climbM + 40);
   });
 });

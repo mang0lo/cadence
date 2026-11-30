@@ -4,7 +4,15 @@
  */
 import { describe, expect, it } from 'vitest';
 import type { PeriodDay, PeriodReview } from '@cadence/shared';
-import { justEndedKey, reviewCardsFor, reviewName, reviewPath, shownReviewDays, switchedReviewKey } from '@/features/consistency/lib';
+import {
+  justEndedKey,
+  reviewCardsFor,
+  reviewElevation,
+  reviewName,
+  reviewPath,
+  shownReviewDays,
+  switchedReviewKey,
+} from '@/features/consistency/lib';
 import { messages } from '@/features/consistency/messages';
 import { createFormatter } from '@/lib/format';
 import { createT } from '@/lib/i18n';
@@ -64,6 +72,15 @@ describe('review pages', () => {
     expect(shownReviewDays(week).map((d) => d.day)).toEqual(['2026-11-16', '2026-11-17', '2026-11-18']);
     const month = { ...week, period: 'month' } as PeriodReview;
     expect(shownReviewDays(month).map((d) => d.day)).toEqual(['2026-11-16', '2026-11-18']);
+  });
+
+  it('show the descent of a ski day in its day list, the gain of other activities', () => {
+    const fmt = createFormatter('metric', 'de-DE', 'de');
+    const ski = { sport: 'alpine_ski', elevationGainM: 12, elevationLossM: 2190 };
+    expect(reviewElevation(fmt, ski)).toBe('↘ 2.190 m');
+    expect(reviewElevation(fmt, { ...ski, sport: 'snowboard', elevationLossM: null })).toBeNull();
+    expect(reviewElevation(fmt, { ...ski, sport: 'nordic_ski' })).toBe('↗ 12 m');
+    expect(reviewElevation(fmt, { sport: 'run', elevationGainM: 0, elevationLossM: 80 })).toBeNull();
   });
 
   it('keep the context when switching between week and month', () => {

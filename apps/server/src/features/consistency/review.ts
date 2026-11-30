@@ -117,6 +117,7 @@ export function sportsCompared(cur: DailyRow[], prev: DailyRow[] | null, earlier
 
 const periodWorkout = (w: DetailedWorkout): PeriodWorkout => ({
   ...workoutRef(w),
+  elevationLossM: w.elevation_loss_m,
   movingS: w.moving_s,
   avgSpeed: w.avg_speed,
   avgHr: w.avg_hr,

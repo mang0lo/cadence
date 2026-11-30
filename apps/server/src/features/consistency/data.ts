@@ -96,6 +96,7 @@ export interface LiteWorkout {
 
 /** A LiteWorkout with what the week and month review show of an activity. */
 export interface DetailedWorkout extends LiteWorkout {
+  elevation_loss_m: number | null;
   moving_s: number | null;
   avg_speed: number | null;
   avg_hr: number | null;
@@ -104,7 +105,7 @@ export interface DetailedWorkout extends LiteWorkout {
 }
 
 const LITE_COLS = 'id, name, sport, start_ts, tz_min, duration_s, distance_m, elevation_gain_m';
-const DETAIL_COLS = `${LITE_COLS}, moving_s, avg_speed, avg_hr, effort, notes`;
+const DETAIL_COLS = `${LITE_COLS}, elevation_loss_m, moving_s, avg_speed, avg_hr, effort, notes`;
 
 function selectWorkouts<T extends LiteWorkout>(db: Db, athleteId: number, cols: string, fromTs: number, toTs: number): T[] {
   return all<T>(

@@ -670,6 +670,8 @@ export interface PeriodSport extends YearSport {
 
 /** An activity of a reviewed day: the year review's reference plus what a coach reads. */
 export interface PeriodWorkout extends YearWorkoutRef {
+  /** Elevation loss (m): the descent a lift-served sport (SportInfo.lifts) shows instead of the gain. */
+  elevationLossM: number | null;
   movingS: number | null;
   avgSpeed: number | null;
   avgHr: number | null;

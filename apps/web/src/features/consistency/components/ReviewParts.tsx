@@ -9,7 +9,7 @@ import { Card, CardHeader, IconButton, Table, TD, TH, cn } from '@/components/ui
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SportBadge, SportIcon, sportColorVar } from '@/lib/sports';
-import { reviewName, shownReviewDays } from '../lib';
+import { reviewElevation, reviewName, shownReviewDays } from '../lib';
 import { PctDelta, ReviewHero, type HeroTile } from './YearParts';
 
 /** ‹ Week 47 › — steps to the period before and after (as far as the data goes). */
@@ -214,7 +214,7 @@ export function DaysCard({ r }: { r: PeriodReview }) {
                     fmt.duration(w.movingS ?? w.durationS),
                     w.distanceM ? fmt.distance(w.distanceM) : null,
                     w.distanceM && w.avgSpeed ? fmt.pace(w.avgSpeed, w.sport) : null,
-                    w.elevationGainM ? `↗ ${fmt.elevation(w.elevationGainM)}` : null,
+                    reviewElevation(fmt, w),
                     w.avgHr ? fmt.hr(w.avgHr) : null,
                     w.effort ? `${t('common.effort')} ${fmt.int(w.effort)}` : null,
                   ].filter(Boolean);

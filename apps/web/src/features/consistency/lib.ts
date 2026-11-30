@@ -5,6 +5,7 @@ import {
   M_PER_KM,
   M_PER_MI,
   goalMetricsFor,
+  liftServed,
   reviewKeyOf,
   type CalendarDay,
   type GoalInput,
@@ -13,6 +14,7 @@ import {
   type GoalWithProgress,
   type PeriodDay,
   type PeriodReview,
+  type PeriodWorkout,
   type ReviewPeriod,
   type YearReview,
 } from '@cadence/shared';
@@ -404,6 +406,15 @@ export function reviewName(t: TFunction, fmt: Formatter, r: Pick<PeriodReview, '
 /** The days the page lists: every day of a week, the active days of a month. */
 export function shownReviewDays(r: Pick<PeriodReview, 'period' | 'days'>): PeriodDay[] {
   return r.period === 'week' ? r.days : r.days.filter((d) => d.workouts.length > 0);
+}
+
+/**
+ * The elevation of an activity in the day list: the descent of a lift-served sport (its lift rides are no climbing, as
+ * on its activity card), else the gain; null when there is none.
+ */
+export function reviewElevation(fmt: Formatter, w: Pick<PeriodWorkout, 'sport' | 'elevationGainM' | 'elevationLossM'>): string | null {
+  if (liftServed(w.sport)) return w.elevationLossM ? `↘ ${fmt.elevation(w.elevationLossM)}` : null;
+  return w.elevationGainM ? `↗ ${fmt.elevation(w.elevationGainM)}` : null;
 }
 
 /**
