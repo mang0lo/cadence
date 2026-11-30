@@ -298,7 +298,8 @@ export function deriveWorkout(db: Db, cache: DeriveCache, athleteId: number, id:
     const n = built.t.length;
     if (built.dist) {
       const streamDist = built.dist[n - 1]!;
-      if ((distance === null || (lifted && built.gps)) && streamDist > 0) distance = streamDist;
+      // a lift-served sport: the runs' distance when its lift rides could be found (in a track with an elevation)
+      if ((distance === null || (lifted && built.gps && built.ele)) && streamDist > 0) distance = streamDist;
     }
     if (built.dist || built.gps) {
       movingS = movingTime(built.t, built.moving);

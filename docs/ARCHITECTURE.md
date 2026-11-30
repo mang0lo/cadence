@@ -195,8 +195,8 @@ rides in the track (`detectLifts` in `packages/shared/src/track.ts`: ≥ 0.4 m/s
 smoothed over ±10 s, stops on the lift kept, never across a break) and stores them as `WorkoutStreams.lifts`. On a ride
 `moving` is 0 and `dist` stands still, as across a break: moving time, distance and speed are the runs'. Elevation gain
 and loss count outside the rides (`trackPieces`; `stitchElevation` for distance grids), the recorded ascent
-(`HKElevationAscended`, a FIT file's total ascent) is not used, the distance is never calibrated to the recorded one,
-and there are no km splits. The activity analysis adds the runs and lifts (`ActivityAnalysis.snow`) and leaves out
+(`HKElevationAscended`, a FIT file's total ascent) is not used, the distance is not calibrated to the recorded one
+(a track without elevation, where no ride can be found, keeps the recorded distance) and there are no km splits. The activity analysis adds the runs and lifts (`ActivityAnalysis.snow`) and leaves out
 decoupling and efficiency; the UI shows the descent (`shownElevation`, the review's `reviewElevation`, the records'
 `descent` highlight). A segment cannot span a ride (`cutsOf` in `features/maps/segments.ts`).
 

@@ -61,6 +61,13 @@ describe('streams of a ski day', () => {
     expect(b.lifts).toHaveLength(truth.lifts);
   });
 
+  it('calibrate a track without elevation like any other: no lift ride can be found in it', () => {
+    const recorded = 1.1 * (truth.runDistanceM + truth.liftDistanceM);
+    const b = buildStreams({ ...input('alpine_ski'), track: { ...skiTrack(day), ele: null }, appleDistanceM: recorded })!;
+    expect(b.lifts).toEqual([]);
+    expect(b.dist![b.t.length - 1]).toBeCloseTo(recorded, 0);
+  });
+
   it('leave human-powered snow sports alone', () => {
     const b = buildStreams(input('nordic_ski'))!;
     expect(b.lifts).toEqual([]);
@@ -86,7 +93,13 @@ describe('deriving a ski workout', () => {
   });
 
   /** A workout as the Workout app records it: ascent and distance with the lift rides. */
-  function workout(sport: string, route: boolean, meta: Record<string, string>): number {
+  function workout(
+    sport: string,
+    route: boolean,
+    meta: Record<string, string>,
+    track = skiTrack(day),
+    recordedM = truth.runDistanceM + truth.liftDistanceM,
+  ): number {
     const id = run(
       db,
       `INSERT INTO workouts (athlete_id, ext_key, activity_type, sport, start_ts, end_ts, duration_s, source_name, stats, meta)
@@ -98,12 +111,12 @@ describe('deriving a ski workout', () => {
         day.startTs,
         day.endTs,
         day.endTs - day.startTs,
-        JSON.stringify([stat('DistanceDownhillSnowSports', truth.runDistanceM + truth.liftDistanceM)]),
+        JSON.stringify([stat('DistanceDownhillSnowSports', recordedM)]),
         JSON.stringify(meta),
       ],
     ).lastInsertRowid;
     if (route)
-      run(db, 'INSERT INTO workout_routes (workout_id, file, data) VALUES (?, ?, ?)', [id, 'route.gpx', encodeTrack(skiTrack(day))]);
+      run(db, 'INSERT INTO workout_routes (workout_id, file, data) VALUES (?, ?, ?)', [id, 'route.gpx', encodeTrack(track)]);
     deriveWorkout(db, new DeriveCache(db), 1, id);
     return id;
   }
@@ -140,6 +153,14 @@ describe('deriving a ski workout', () => {
 
   it('trusts no recorded ascent of a lift-served sport without a track, but its descent', () => {
     const r = row(workout('snowboard', false, recorded));
+    expect(r.elevation_gain_m).toBeNull();
+    expect(r.elevation_loss_m).toBe(900);
+  });
+
+  it('keeps the recorded distance of a lift-served sport whose route has no elevation (no ride can be found)', () => {
+    const recordedM = 1.1 * (truth.runDistanceM + truth.liftDistanceM);
+    const r = row(workout('alpine_ski', true, recorded, { ...skiTrack(day), ele: null }, recordedM));
+    expect(r.distance_m).toBeCloseTo(recordedM, 0);
     expect(r.elevation_gain_m).toBeNull();
     expect(r.elevation_loss_m).toBe(900);
   });

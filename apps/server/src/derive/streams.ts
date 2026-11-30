@@ -358,11 +358,11 @@ export function buildStreams(inp: StreamInput): BuiltStreams | null {
       const s = tr.speed ? tr.speed[idx[k]!]! : NaN;
       speed0[k] = s === s && s >= 0 ? s : rawSpeed[k]!;
     }
-    // Calibrate to Apple's distance (pedometer/GPS fusion) when it is plausible — not for lift-served sports: their
-    // recorded distance may or may not include the lift rides.
+    // Calibrate to Apple's distance (pedometer/GPS fusion) when it is plausible — not for lift-served sports whose lift
+    // rides can be found (that takes an elevation): their recorded distance may or may not include the rides.
     const rawDistanceM = dist[n - 1]!;
     let scale = 1;
-    const lifted = liftServed(sport);
+    const lifted = liftServed(sport) && !!ele && ele.some((x) => x === x);
     const apple = lifted ? null : inp.appleDistanceM;
     if (apple && rawDistanceM > 0 && Math.abs(apple / rawDistanceM - 1) <= 0.25) scale = apple / rawDistanceM;
     if (scale !== 1) {
