@@ -11,6 +11,7 @@ import type { Prepared } from '../../lib/streams';
 import { WidgetBoundary } from '../WidgetBoundary';
 import { HrHistogram, HrZones, PaceHistogram } from './Distributions';
 import { Climbs, Insights } from './Insights';
+import { RunsAndLifts } from './RunsAndLifts';
 import { Similar } from './Similar';
 import { BestEfforts, Laps, Splits } from './Tables';
 
@@ -85,8 +86,8 @@ function Pair({ children }: { children: ReactNode }) {
 }
 
 /**
- * Splits, laps, zones, best efforts, the other features' cards, analysis cards, climbs, histograms and the comparison
- * with similar efforts.
+ * Splits, laps, zones, best efforts, the other features' cards, analysis cards, climbs (runs and lifts for lift-served
+ * sports), histograms and the comparison with similar efforts.
  */
 export function AnalysisSections({ w, P, analysis, analysisLoading, analysisError, zoneBounds, onSelect }: SectionProps) {
   const similar = useSimilar(w.id);
@@ -114,7 +115,11 @@ export function AnalysisSections({ w, P, analysis, analysisLoading, analysisErro
         )}
       </div>
       <div className="mb-4 empty:hidden">
-        <Climbs analysis={analysis} P={P} onSelect={onSelect} />
+        {sportInfo(w.sport).lifts ? (
+          <RunsAndLifts w={w} analysis={analysis} P={P} onSelect={onSelect} />
+        ) : (
+          <Climbs analysis={analysis} P={P} onSelect={onSelect} />
+        )}
       </div>
       {P && (
         <Pair>

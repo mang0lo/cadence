@@ -7,7 +7,7 @@ import { WorkoutTags } from '@/components/WorkoutTags';
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import { SportIcon, sportColorVar, sportLabel } from '@/lib/sports';
-import { shortDistanceParts, shownGain } from '../../lib/display';
+import { elevationLabel, shortDistanceParts, shownElevation } from '../../lib/display';
 import { MedalList } from '../MedalBadge';
 import { Actions, type RowActions } from './RowActions';
 
@@ -68,6 +68,7 @@ export function ListTable({
         {items.map((w) => {
           const title = workoutTitle(w, lang);
           const info = sportInfo(w.sport);
+          const elevation = shownElevation(w);
           return (
             <tr key={w.id} className={cn('hover:bg-surface-2/60', w.hidden && 'opacity-60')}>
               <TD className="whitespace-nowrap">
@@ -117,7 +118,14 @@ export function ListTable({
                 {info.speedMode !== 'none' && w.avgSpeed ? fmt.pace(w.avgSpeed, w.sport) : '–'}
               </TD>
               <TD numeric className="hidden whitespace-nowrap xl:table-cell">
-                {shownGain(w) !== null ? fmt.elevation(shownGain(w)) : '–'}
+                {elevation ? (
+                  <span title={elevationLabel(elevation, t)}>
+                    {elevation.descent && '↘ '}
+                    {fmt.elevation(elevation.value)}
+                  </span>
+                ) : (
+                  '–'
+                )}
               </TD>
               <TD numeric className="hidden xl:table-cell">
                 {w.avgHr ? fmt.int(w.avgHr) : '–'}

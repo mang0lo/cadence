@@ -5,7 +5,7 @@ import { Card, Hint, KeyValues } from '@/components/ui';
 import { showsPace, useFormat, type Formatter } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { TFunction } from '@/lib/i18n';
-import { shortDistanceParts } from '../../lib/display';
+import { elevationLabel, shortDistanceParts, shownElevation } from '../../lib/display';
 
 interface HeroStat {
   key: string;
@@ -52,8 +52,11 @@ function primaryStats(w: WorkoutDetail, a: ActivityAnalysis | undefined, fmt: Fo
   const kcal = (): HeroStat | null =>
     w.energyKcal ? { key: 'kcal', label: t('common.calories'), value: fmt.int(w.energyKcal), unit: 'kcal' } : null;
   const elev = (): HeroStat | null => {
-    if (w.elevationGainM === null || (!w.hasRoute && !w.elevationGainM)) return null;
-    return { key: 'elevation', label: t('common.elevationGain'), ...fmt.elevationParts(w.elevationGainM) };
+    // lift-served sports: the descent (the details list then leaves it out)
+    const e = shownElevation(w);
+    if (!e) return null;
+    const key = e.descent ? 'elevationLoss' : 'elevation';
+    return { key, label: elevationLabel(e, t), ...fmt.elevationParts(e.value) };
   };
   const hr = (): HeroStat | null => (w.avgHr ? { key: 'hr', label: t('common.avgHr'), value: fmt.int(w.avgHr), unit: 'bpm' } : null);
   const time = (): HeroStat => ({ key: 'time', label: t('activities.stats.moving'), value: fmt.duration(moving) });
@@ -88,7 +91,9 @@ function secondaryStats(w: WorkoutDetail, a: ActivityAnalysis | undefined, fmt: 
     if (value !== null && !shown.has(key)) rows.push([label, value]);
   };
   add('elapsed', t('activities.stats.elapsed'), fmt.duration(w.elapsedS));
-  if (w.movingS !== null && w.elapsedS - w.movingS >= 30) add('stopped', t('activities.stats.stopped'), fmt.duration(w.elapsedS - w.movingS));
+  // a ski day's time on lifts is no moving time, but no stop either
+  const stopped = w.movingS === null ? 0 : w.elapsedS - w.movingS - (a?.snow?.liftS ?? 0);
+  if (stopped >= 30) add('stopped', t('activities.stats.stopped'), fmt.duration(stopped));
   add('hr', t('common.avgHr'), w.avgHr ? fmt.hr(w.avgHr) : null);
   add('maxHr', t('common.maxHr'), w.maxHr ? fmt.hr(w.maxHr) : null);
   add('minHr', t('activities.stats.minHr'), w.minHr ? fmt.hr(w.minHr) : null);
