@@ -232,6 +232,47 @@ export interface ActivityPower {
   peaks: ActivityPowerPeak[];
 }
 
+/** A run of a lift-served activity: the track between two lift rides when it goes down at least 30 m. */
+export interface ActivitySkiRun {
+  /** Seconds since workout start: from the top of the lift before it to the bottom of the next one. */
+  startT: number;
+  endT: number;
+  /** Height skied down (m), climbing in between left out. */
+  descentM: number;
+  distanceM: number | null;
+  movingS: number;
+  /** m/s, null without a speed stream. */
+  maxSpeed: number | null;
+}
+
+/** A lift ride (WorkoutStreams.lifts). */
+export interface ActivityLiftRide {
+  /** Seconds since workout start: bottom and top station. */
+  startT: number;
+  endT: number;
+  /** Height gained (m). */
+  ascentM: number;
+}
+
+/**
+ * Runs and lifts of a lift-served activity (SportInfo.lifts: alpine skiing, snowboarding). Lift rides are neither
+ * climbing, moving time nor distance, so `descentM`, `movingS` and the runs' distances are the activity's own.
+ */
+export interface ActivitySnow {
+  runs: ActivitySkiRun[];
+  lifts: ActivityLiftRide[];
+  /** Height skied down outside lifts (m): the activity's elevation loss. */
+  descentM: number;
+  /** Height gained on lifts (m) and time on them (s), stops included. */
+  liftAscentM: number;
+  liftS: number;
+  /** Moving time outside lifts (s). */
+  movingS: number;
+  /** The run that went down the most (m) and the longest one (m); null without runs. */
+  maxRunDescentM: number | null;
+  maxRunDistanceM: number | null;
+}
+
 export interface ActivityAnalysis {
   workoutId: number;
   /** False when the workout has no streams; everything else is then empty/null. */
@@ -252,14 +293,17 @@ export interface ActivityAnalysis {
    * time (warm-up) and needs 20 more minutes. Progress → Trends shows the same value.
    */
   decoupling: ActivityDecoupling | null;
+  /** Climbs within the track's parts; never on a lift ride. */
   climbs: ActivityClimb[];
   /** From 'lap' workout events. */
   laps: ActivityLap[];
   /** From 'segment' workout events. */
   segments: ActivityLap[];
   power: ActivityPower | null;
-  /** Elapsed time minus moving time (s). */
+  /** Elapsed time minus moving time (s); lift-served sports: minus the time on lifts too. */
   stoppedS: number;
+  /** Runs and lifts of a lift-served sport with elevation data (SportInfo.lifts); missing otherwise. */
+  snow?: ActivitySnow | null;
   /** Unix seconds when this analysis was computed. */
   computedAt: number;
 }
