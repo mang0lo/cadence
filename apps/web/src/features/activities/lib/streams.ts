@@ -400,6 +400,19 @@ export interface RangeStats {
   maxPower: number | null;
 }
 
+/** Elevation smoothed within each piece of the track (±5 samples, as the server's elevationGainLoss), per Prepared. */
+const pieceSmoothed = new WeakMap<Prepared, Float64Array>();
+
+function smoothedElevation(P: Prepared, ele: Float64Array): Float64Array {
+  let out = pieceSmoothed.get(P);
+  if (!out) {
+    out = Float64Array.from(ele);
+    for (const [s, e] of trackPieces(P.n, P.breaks, P.lifts)) out.set(smooth(ele.subarray(s, e), 5), s);
+    pieceSmoothed.set(P, out);
+  }
+  return out;
+}
+
 function segMean(arr: Float64Array, i: number): number {
   const a = arr[i - 1]!;
   const b = arr[i]!;
@@ -443,15 +456,16 @@ export function rangeStats(P: Prepared, i0: number, i1: number, sport: string): 
     if (P.power && isNum(P.power[i]!)) maxPw = Math.max(maxPw, P.power[i]!);
     if (P.speed && P.moving[i] && isNum(P.speed[i]!)) maxSp = Math.max(maxSp, P.speed[i]!);
   }
-  // elevation per piece of the track (like the server's elevationGainLoss): the jump between two parts is no climb, a
-  // lift ride neither
+  // elevation per piece of the track, smoothed like the server's elevationGainLoss (altimeter noise is no climbing): the
+  // jump between two parts is no climb, a lift ride neither
   let gain: number | null = null;
   let loss: number | null = null;
   let rise = 0;
   if (P.ele) {
     gain = 0;
     loss = 0;
-    const e = P.ele;
+    const raw = P.ele;
+    const e = smoothedElevation(P, raw);
     for (const [s, end] of trackPieces(P.n, P.breaks, P.lifts)) {
       const lo = Math.max(a, s);
       const hi = Math.min(b, end - 1);
@@ -460,10 +474,12 @@ export function rangeStats(P: Prepared, i0: number, i1: number, sport: string): 
       let first = NaN;
       let last = NaN;
       for (let i = lo; i <= hi; i++) {
+        if (isNum(raw[i]!)) {
+          if (!isNum(first)) first = raw[i]!;
+          last = raw[i]!;
+        }
         const v = e[i]!;
         if (!isNum(v)) continue;
-        if (!isNum(first)) first = v;
-        last = v;
         if (!isNum(ref)) ref = v;
         else if (v - ref >= 2) {
           gain += v - ref;

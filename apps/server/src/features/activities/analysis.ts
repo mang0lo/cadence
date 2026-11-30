@@ -903,8 +903,9 @@ export function analyzeActivity(inp: AnalysisInput): AnalysisResult {
   const snow = info.lifts ? snowSummary(s, maxPlausibleSpeed(sport)) : undefined;
 
   // One definition for the activity page and Progress → Trends (which reads the stored values): Pw:HR for rides
-  // with power, else (grade adjusted) Pa:HR; DECOUPLING leaves out the warm-up.
-  const paced = info.distance && !DECOUPLING_EXCLUDED.has(sport) && !!s.speed && !!s.dist;
+  // with power, else (grade adjusted) Pa:HR; DECOUPLING leaves out the warm-up. Not for lift-served sports: the speed
+  // of a ski run comes from the slope, not from the heart.
+  const paced = info.distance && !info.lifts && !DECOUPLING_EXCLUDED.has(sport) && !!s.speed && !!s.dist;
   const paceEfficiency = paced ? efficiencyFactor(s, gapSpeed ?? avgSpeed, gapSpeed !== null ? 'gap' : 'speed') : null;
   let decoupling: ActivityDecoupling | null = null;
   let efficiency: ActivityEfficiency | null = null;

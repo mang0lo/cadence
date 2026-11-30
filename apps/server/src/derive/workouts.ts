@@ -360,9 +360,10 @@ export function deriveWorkout(db: Db, cache: DeriveCache, athleteId: number, id:
   if (lossMeta && lossMeta.unit === 'm' && !(lifted && built?.ele)) loss = lossMeta.value;
 
   // --- splits & best efforts ---
+  // (no km splits for a ski day: they would mix runs and lift rides; its runs, in the activity analysis, take their place)
   const splitRows: { unit: string; rows: ReturnType<typeof computeSplits> }[] = [];
   let efforts: ReturnType<typeof bestEfforts> = [];
-  if (built?.dist && distance && distance >= 100) {
+  if (built?.dist && distance && distance >= 100 && !lifted) {
     const opts = { ele: built.ele, hr: built.hr, moving: built.moving };
     splitRows.push({ unit: 'km', rows: computeSplits(built.t, built.dist, 1000, opts) });
     splitRows.push({ unit: 'mi', rows: computeSplits(built.t, built.dist, M_PER_MI, opts) });

@@ -134,6 +134,8 @@ describe('deriving a ski workout', () => {
     const s = gunzipJson<WorkoutStreams>(blob);
     expect(s.lifts).toHaveLength(truth.lifts);
     expect(s.dist![s.dist!.length - 1]).toBeCloseTo(r.distance_m, 0);
+    // no km splits that mix runs and lift rides (the runs of the analysis take their place)
+    expect(get<{ n: number }>(db, 'SELECT COUNT(*) AS n FROM workout_splits WHERE workout_id = 1')!.n).toBe(0);
   });
 
   it('trusts no recorded ascent of a lift-served sport without a track, but its descent', () => {

@@ -33,6 +33,10 @@ describe('the analysis of a ski day', () => {
   it('reports no lift ride as a climb', () => {
     const { a } = analyze('alpine_ski');
     expect(a.climbs).toEqual([]);
+    // the speed of a run comes from the slope: no decoupling or efficiency
+    expect(a.decoupling).toBeNull();
+    expect(a.efficiency).toBeNull();
+    expect(a.paceEfficiency).toBeNull();
     // the same day judged as a human-powered sport: every ride up is a climb
     expect(analyze('nordic_ski').a.climbs.length).toBeGreaterThanOrEqual(truth.lifts - 1);
   });

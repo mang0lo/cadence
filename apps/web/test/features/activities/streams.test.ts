@@ -98,10 +98,22 @@ describe('streams: lift rides of a ski day', () => {
     expect(P.pauses).toEqual([]);
     const r = rangeStats(P, 0, 400, 'alpine_ski');
     expect(r.gainM).toBeLessThan(3);
-    expect(r.lossM).toBeCloseTo(200, -1);
+    // 2 × 100 m down, the elevation smoothed within each run as the activity's own descent
+    expect(r.lossM).toBeGreaterThan(185);
+    expect(r.lossM).toBeLessThanOrEqual(200);
     expect(r.distanceM).toBe(2000);
     expect(r.movingS).toBe(200);
     // the grade never goes up: the lift is no slope of the run
     expect(Math.max(...P.grade!)).toBeLessThan(0.02);
+  });
+
+  it('counts no altimeter noise of a run as climbing, as the activity’s own gain', () => {
+    const s = skiStreams();
+    // ±1.5 m from sample to sample: raw values would swing 3 m up and down every second
+    const noisy = { ...s, ele: s.ele!.map((z, i) => z! + (i % 2 ? 1.5 : -1.5)) };
+    const r = rangeStats(prep(noisy), 300, 400, 'alpine_ski');
+    expect(r.gainM).toBeLessThan(3);
+    expect(r.lossM).toBeGreaterThan(90);
+    expect(r.lossM).toBeLessThanOrEqual(103);
   });
 });
