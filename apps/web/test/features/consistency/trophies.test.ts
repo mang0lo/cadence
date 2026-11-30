@@ -1,0 +1,148 @@
+/**
+ * The trophy page (apps/web/src/features/consistency/lib.ts): its address, the paging of what counts, the heading of
+ * the list and what makes each entry count — start times in the activity's own time zone, whatever the browser's.
+ */
+import { describe, expect, it } from 'vitest';
+import type { AchievementKind, TrophyActivity, TrophyEntry, TrophyEntryUnit, TrophyListBasis } from '@cadence/shared';
+import {
+  nextTrophyOffset,
+  trophyEntryTotal,
+  trophyEntryValue,
+  trophyListTitle,
+  trophyPath,
+} from '@/features/consistency/lib';
+import { messages } from '@/features/consistency/messages';
+import { createFormatter } from '@/lib/format';
+import { createT, type Lang, type TFunction } from '@/lib/i18n';
+import { commonMessages } from '@/lib/messages';
+
+const makeT = (lang: Lang, locale: string): TFunction => createT(lang, locale, { common: commonMessages, consistency: messages });
+const en = createFormatter('metric', 'en-US', 'en');
+const de = createFormatter('metric', 'de-DE', 'de');
+const enMi = createFormatter('imperial', 'en-US', 'en');
+const tEn = makeT('en', 'en-US');
+const tDe = makeT('de', 'de-DE');
+
+/** An activity starting at local wall-clock `time` on `day`, `tzMin` east of UTC. */
+const activity = (day: string, time: string, tzMin: number, o: Partial<TrophyActivity> = {}): TrophyActivity => ({
+  id: 1,
+  name: '',
+  sport: 'run',
+  startTs: Date.parse(`${day}T${time}:00Z`) / 1000 - tzMin * 60,
+  tzMin,
+  distanceM: null,
+  elevationGainM: null,
+  leg: null,
+  ...o,
+});
+const entry = (o: Partial<TrophyEntry> = {}): TrophyEntry => ({
+  day: '2026-03-29',
+  endDay: '2026-03-29',
+  value: null,
+  total: null,
+  earning: false,
+  activities: [],
+  challenge: null,
+  ...o,
+});
+
+describe('trophy page address and paging', () => {
+  it('links every trophy key, dots and decimals included', () => {
+    expect(trophyPath('early_bird.10')).toBe('/trophies/early_bird.10');
+    expect(trophyPath('longest.ride.160934.4')).toBe('/trophies/longest.ride.160934.4');
+    expect(trophyPath('a/b c')).toBe('/trophies/a%2Fb%20c');
+  });
+
+  it('loads the next page until every entry is there', () => {
+    expect(nextTrophyOffset({ offset: 0, items: Array(50).fill(entry()), total: 120 })).toBe(50);
+    expect(nextTrophyOffset({ offset: 100, items: Array(20).fill(entry()), total: 120 })).toBeUndefined();
+    expect(nextTrophyOffset({ offset: 0, items: [], total: 0 })).toBeUndefined();
+    // an empty page never asks for the same page again
+    expect(nextTrophyOffset({ offset: 50, items: [], total: 120 })).toBeUndefined();
+  });
+});
+
+describe('trophy list heading', () => {
+  const lists: [TrophyListBasis, TrophyEntryUnit[]][] = [
+    ['counted', ['activity', 'weekend', 'week', 'day', 'challenge']],
+    ['qualifying', ['activity', 'tri_day']],
+    ['best', ['activity', 'tri_day']],
+    ['earned_run', ['day', 'week']],
+    ['best_run', ['day', 'week']],
+  ];
+
+  it('has a heading in English and German for every list the server sends', () => {
+    for (const [basis, units] of lists)
+      for (const unit of units)
+        for (const t of [tEn, tDe]) {
+          const text = trophyListTitle(t, { basis, unit, total: 3, run: { start: '2026-01-01', end: '2026-01-03', length: 3 } });
+          expect(text, `${basis} ${unit}`).not.toMatch(/consistency\.|\{/);
+        }
+  });
+
+  it('counts the entries with the right plural', () => {
+    expect(trophyListTitle(tEn, { basis: 'counted', unit: 'activity', total: 1, run: null })).toBe('1 activity counts');
+    expect(trophyListTitle(tEn, { basis: 'counted', unit: 'activity', total: 1234, run: null })).toBe('1,234 activities count');
+    expect(trophyListTitle(tDe, { basis: 'counted', unit: 'activity', total: 1234, run: null })).toBe('1.234 Aktivitäten zählen');
+    expect(trophyListTitle(tDe, { basis: 'qualifying', unit: 'tri_day', total: 1, run: null })).toBe('1 Triathlon-Tag');
+    const run = { start: '2026-01-05', end: '2026-01-12', length: 8 };
+    expect(trophyListTitle(tEn, { basis: 'earned_run', unit: 'day', total: 8, run })).toBe('The 8-day streak that earned it');
+    expect(trophyListTitle(tDe, { basis: 'best_run', unit: 'week', total: 1, run: { ...run, length: 1 } })).toBe('Deine bisher längste Serie: 1 Woche');
+  });
+
+  it('explains the rule of every kind', () => {
+    const kinds: AchievementKind[] = [
+      'activities',
+      'sport_distance',
+      'longest',
+      'elevation',
+      'daily_streak',
+      'weekly_streak',
+      'early_bird',
+      'night_owl',
+      'weekend_warrior',
+      'variety',
+      'move_streak',
+      'exercise_streak',
+      'stand_streak',
+      'perfect_week',
+      'double_move',
+      'challenges',
+      'triathlon',
+    ];
+    for (const kind of kinds)
+      for (const t of [tEn, tDe]) expect(t(`consistency.trophy.rules.${kind}`), kind).not.toMatch(/consistency\./);
+  });
+});
+
+describe('what makes an entry count', () => {
+  it('shows start times in the activity’s own time zone, before and after the change to summer time', () => {
+    const winter = entry({ activities: [activity('2026-03-28', '06:45', 60)] });
+    const summer = entry({ activities: [activity('2026-03-29', '06:15', 120)] });
+    expect(trophyEntryValue('early_bird', winter, de, 'de')).toBe('06:45');
+    expect(trophyEntryValue('early_bird', summer, de, 'de')).toBe('06:15');
+    expect(trophyEntryValue('early_bird', summer, en, 'en')).toMatch(/^06:15\sAM$/);
+    expect(trophyEntryValue('night_owl', entry({ activities: [activity('2026-05-01', '22:30', -420)] }), de, 'de')).toBe('22:30');
+  });
+
+  it('shows distances, climbing, the new sport and the share of a ring goal', () => {
+    expect(trophyEntryValue('longest', entry({ value: 4980 }), en, 'en')).toBe('4.98 km');
+    expect(trophyEntryValue('longest', entry({ value: 4980 }), de, 'de')).toBe('4,98 km');
+    expect(trophyEntryValue('longest', entry({ value: 42_195 }), enMi, 'en')).toBe('26.22 mi');
+    expect(trophyEntryValue('triathlon', entry({ value: 51_480 }), en, 'en')).toBe('51.48 km');
+    expect(trophyEntryValue('elevation', entry({ value: 1250 }), de, 'de')).toBe('1.250 m');
+    expect(trophyEntryValue('variety', entry({ activities: [activity('2026-01-01', '10:00', 60, { sport: 'swim' })] }), de, 'de')).toBe('Schwimmen');
+    expect(trophyEntryValue('move_streak', entry({ value: 1.124 }), en, 'en')).toBe('112%');
+    expect(trophyEntryValue('double_move', entry({ value: 2.1 }), de, 'de')).toMatch(/^210\s%$/);
+    for (const kind of ['activities', 'daily_streak', 'weekly_streak', 'weekend_warrior', 'perfect_week', 'challenges'] as const)
+      expect(trophyEntryValue(kind, entry({ value: null, activities: [activity('2026-01-01', '10:00', 60)] }), en, 'en'), kind).toBeNull();
+  });
+
+  it('adds up distances and climbing, rounded down so a total never shows the target before reaching it', () => {
+    expect(trophyEntryTotal('sport_distance', entry({ total: 105_000 }), en)).toBe('105 km');
+    expect(trophyEntryTotal('sport_distance', entry({ total: 99_960 }), en)).toBe('99.9 km');
+    expect(trophyEntryTotal('elevation', entry({ total: 1050.7 }), de)).toBe('1.050 m');
+    expect(trophyEntryTotal('early_bird', entry({ total: 3 }), en)).toBeNull();
+    expect(trophyEntryTotal('longest', entry({ total: null }), en)).toBeNull();
+  });
+});

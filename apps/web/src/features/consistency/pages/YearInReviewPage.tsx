@@ -23,7 +23,7 @@ import { useYearReview } from '../api';
 import { reviewPath, reviewWeeks } from '../lib';
 import { NoActivities } from '../components/AsOfNote';
 import { achievementIcon, Medallion } from '../components/Medallion';
-import { achievementTitle } from '../components/TrophyParts';
+import { achievementTitle, TrophyLink } from '../components/TrophyParts';
 import { YearSwitcher } from '../components/YearSwitcher';
 import {
   effortLabel,
@@ -359,10 +359,12 @@ function Review({ r }: { r: YearReview }) {
         <Section title={t('consistency.year.trophies', { count: trophies.length })} icon={Trophy}>
           <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2 xl:grid-cols-3">
             {trophies.slice(0, 9).map((a) => (
-              <div key={a.key} className="flex min-w-0 items-center gap-3">
+              <div key={a.key} className="relative flex min-w-0 items-center gap-3">
                 <Medallion tier={a.tier} icon={achievementIcon(a)} size={40} label={t(`consistency.trophies.tiers.${a.tier}`)} />
                 <div className="min-w-0">
-                  <div className="truncate text-sm font-medium text-fg">{achievementTitle(a, t, fmt, lang)}</div>
+                  <div className="truncate text-sm font-medium text-fg">
+                    <TrophyLink a={a}>{achievementTitle(a, t, fmt, lang)}</TrophyLink>
+                  </div>
                   <div className="text-xs text-fg-3">{fmt.day(a.earnedDay!, 'day')}</div>
                 </div>
               </div>

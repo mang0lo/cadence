@@ -518,7 +518,7 @@ export interface TrophyEntry {
    */
   activities: TrophyActivity[];
   /** The challenge completed (kind `challenges`). */
-  challenge: ChallengeKey | null;
+  challenge: ChallengeDef | null;
 }
 
 /**

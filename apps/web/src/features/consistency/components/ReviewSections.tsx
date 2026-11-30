@@ -28,7 +28,7 @@ import { SportIcon } from '@/lib/sports';
 import { formatGoalValue, goalTargetText, goalTitle, reachedRounding } from '../lib';
 import { GoalIcon } from './GoalParts';
 import { achievementIcon, Medallion } from './Medallion';
-import { achievementTitle } from './TrophyParts';
+import { achievementTitle, TrophyLink } from './TrophyParts';
 import { effortLabel, HighlightCard, PctDelta } from './YearParts';
 
 /** A labelled number with a line below (change, context). */
@@ -143,10 +143,12 @@ export function TrophiesCard({ r }: { r: PeriodReview }) {
       <CardHeader title={t('consistency.review.trophies', { count: trophies.length })} icon={Trophy} />
       <div className="grid grid-cols-1 gap-x-4 gap-y-3 sm:grid-cols-2">
         {trophies.slice(0, 6).map((a) => (
-          <div key={a.key} className="flex min-w-0 items-center gap-3">
+          <div key={a.key} className="relative flex min-w-0 items-center gap-3">
             <Medallion tier={a.tier} icon={achievementIcon(a)} size={36} label={t(`consistency.trophies.tiers.${a.tier}`)} />
             <div className="min-w-0">
-              <div className="truncate text-sm font-medium text-fg">{achievementTitle(a, t, fmt, lang)}</div>
+              <div className="truncate text-sm font-medium text-fg">
+                <TrophyLink a={a}>{achievementTitle(a, t, fmt, lang)}</TrophyLink>
+              </div>
               <div className="text-xs text-fg-3">{fmt.day(a.earnedDay!, 'weekdayShort')}</div>
             </div>
           </div>

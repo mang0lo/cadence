@@ -8,7 +8,8 @@ const reviewPage = () => import('./pages/PeriodReviewPage').then((m) => ({ Compo
 const widgets = () => import('./widgets');
 
 /**
- * "consistency" feature (web): consistency calendar & streaks, goals, trophies, week / month and year in review.
+ * "consistency" feature (web): consistency calendar & streaks, goals, trophies (each with what counts for it), week /
+ * month and year in review.
  * Dashboard widgets (ReviewWidget, StreakWidget, GoalsWidget, CalendarWidget) live in ./widgets.tsx and are lazy-loaded.
  */
 const feature: FeatureModule = {
@@ -18,6 +19,7 @@ const feature: FeatureModule = {
     { path: 'consistency', lazy: () => import('./pages/ConsistencyPage').then((m) => ({ Component: m.default })) },
     { path: 'goals', lazy: () => import('./pages/GoalsPage').then((m) => ({ Component: m.default })) },
     { path: 'trophies', lazy: () => import('./pages/TrophiesPage').then((m) => ({ Component: m.default })) },
+    { path: 'trophies/:key', lazy: () => import('./pages/TrophyPage').then((m) => ({ Component: m.default })) },
     { path: 'year', lazy: yearPage },
     { path: 'year/:year', lazy: yearPage },
     { path: 'review', lazy: reviewPage },

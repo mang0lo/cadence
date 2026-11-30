@@ -7,6 +7,7 @@ import {
   goalMetricsFor,
   liftServed,
   reviewKeyOf,
+  type AchievementKind,
   type CalendarDay,
   type GoalInput,
   type GoalMetric,
@@ -16,6 +17,8 @@ import {
   type PeriodReview,
   type PeriodWorkout,
   type ReviewPeriod,
+  type TrophyDetail,
+  type TrophyEntry,
   type YearReview,
 } from '@cadence/shared';
 import type { Formatter } from '@/lib/format';
@@ -424,4 +427,72 @@ export function reviewElevation(fmt: Formatter, w: Pick<PeriodWorkout, 'sport' |
 export function switchedReviewKey(r: Pick<PeriodReview, 'period' | 'start' | 'end' | 'asOf' | 'weekStart'>, to: ReviewPeriod): string {
   const day = r.period === 'week' ? addDays(r.start, 3) : r.end;
   return reviewKeyOf(to, day < r.asOf ? day : r.asOf, r.weekStart);
+}
+
+// ---------------------------------------------------------------------------
+// Trophy page: what counts for a trophy
+// ---------------------------------------------------------------------------
+
+/** Page of a trophy: what counts for it. */
+export const trophyPath = (key: string): string => `/trophies/${encodeURIComponent(key)}`;
+
+/** Entries per page of a trophy's list. */
+export const TROPHY_PAGE = 50;
+
+/** Offset of the next page of a trophy's list; undefined once everything is loaded. */
+export function nextTrophyOffset(last: Pick<TrophyDetail, 'offset' | 'items' | 'total'>): number | undefined {
+  const next = last.offset + last.items.length;
+  return last.items.length > 0 && next < last.total ? next : undefined;
+}
+
+/** Heading of a trophy's list: what the entries are and why they are listed. */
+export function trophyListTitle(t: TFunction, d: Pick<TrophyDetail, 'unit' | 'basis' | 'total' | 'run'>): string {
+  switch (d.basis) {
+    case 'counted':
+      return t(`consistency.trophy.list.counted.${d.unit}`, { count: d.total });
+    case 'qualifying':
+      return t(`consistency.trophy.list.qualifying.${d.unit}`, { count: d.total });
+    case 'best':
+      return t(`consistency.trophy.list.best.${d.unit}`);
+    case 'earned_run':
+      return t(`consistency.trophy.list.earnedRun.${d.unit}`, { count: d.run?.length ?? d.total });
+    case 'best_run':
+      return t(`consistency.trophy.list.bestRun.${d.unit}`, { count: d.run?.length ?? 0 });
+  }
+}
+
+/**
+ * What makes an entry count, shown beside it: the start time (early bird, night owl; in the activity's own time zone),
+ * the distance or climbing, the new sport (all-rounder), the share of the ring's goal; null where the entry itself is it.
+ */
+export function trophyEntryValue(kind: AchievementKind, e: TrophyEntry, fmt: Formatter, lang: Lang): string | null {
+  const a = e.activities[0];
+  switch (kind) {
+    case 'early_bird':
+    case 'night_owl':
+      return a ? fmt.time(a.startTs, a.tzMin) : null;
+    case 'variety':
+      return a ? sportLabel(a.sport, lang) : null;
+    case 'sport_distance':
+    case 'longest':
+    case 'triathlon':
+      return e.value !== null ? fmt.distance(e.value) : null;
+    case 'elevation':
+      return e.value !== null ? fmt.elevation(e.value) : null;
+    case 'move_streak':
+    case 'exercise_streak':
+    case 'stand_streak':
+    case 'double_move':
+      return e.value !== null ? fmt.pct(e.value) : null;
+    default:
+      return null;
+  }
+}
+
+/** The running total of a sum beside an entry (distance or climbing so far, rounded down); null for the other kinds. */
+export function trophyEntryTotal(kind: AchievementKind, e: TrophyEntry, fmt: Formatter): string | null {
+  if (e.total === null) return null;
+  if (kind === 'sport_distance') return classicDistance(fmt, e.total, 'down');
+  if (kind === 'elevation') return goalElevation(fmt, e.total, 'down');
+  return null;
 }

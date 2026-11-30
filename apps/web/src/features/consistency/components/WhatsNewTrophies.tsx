@@ -5,7 +5,7 @@ import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { WhatsNewProps } from '../../types';
 import { Medallion, achievementIcon } from './Medallion';
-import { achievementDesc, achievementTitle } from './TrophyParts';
+import { achievementDesc, achievementTitle, TrophyLink } from './TrophyParts';
 
 /** Trophies earned by the new activities (import summary). */
 export default function WhatsNewTrophies({ items }: WhatsNewProps) {
@@ -43,10 +43,12 @@ export default function WhatsNewTrophies({ items }: WhatsNewProps) {
         {trophies.map((a) => {
           const title = achievementTitle(a, t, fmt, lang);
           return (
-            <li key={a.key} className="flex min-w-0 items-center gap-3">
+            <li key={a.key} className="relative flex min-w-0 items-center gap-3">
               <Medallion tier={a.tier} icon={achievementIcon(a)} size={44} label={title} />
               <div className="min-w-0">
-                <div className="truncate text-sm font-medium text-fg">{title}</div>
+                <div className="truncate text-sm font-medium text-fg">
+                  <TrophyLink a={a}>{title}</TrophyLink>
+                </div>
                 <div className="line-clamp-2 text-xs text-fg-3">{achievementDesc(a, t, fmt, lang)}</div>
               </div>
             </li>

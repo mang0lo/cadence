@@ -1,5 +1,5 @@
 /** Data hooks of the consistency feature. Query keys start with 'consistency' (invalidated after imports). */
-import { useQueryClient } from '@tanstack/react-query';
+import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type {
   CalendarResponse,
@@ -16,10 +16,12 @@ import type {
   SportCount,
   StreakSummary,
   TrophiesResponse,
+  TrophyDetail,
   YearReview,
 } from '@cadence/shared';
 import { api, useApi } from '@/lib/api';
 import { todayKey } from '@/lib/time';
+import { nextTrophyOffset, TROPHY_PAGE } from './lib';
 
 export function useOverview() {
   return useApi<ConsistencyOverview>(['consistency', 'overview'], '/consistency/overview', { today: todayKey() });
@@ -50,6 +52,20 @@ export function useGoals() {
 
 export function useTrophies() {
   return useApi<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', { today: todayKey() });
+}
+
+/** A trophy and what counts for it, TROPHY_PAGE entries per page (`fetchNextPage` loads more). */
+export function useTrophy(key: string | undefined) {
+  return useInfiniteQuery({
+    queryKey: ['consistency', 'trophy', key],
+    queryFn: ({ pageParam, signal }) =>
+      api.get<TrophyDetail>(`/consistency/trophies/${encodeURIComponent(key!)}`, { limit: TROPHY_PAGE, offset: pageParam }, signal),
+    initialPageParam: 0,
+    getNextPageParam: nextTrophyOffset,
+    enabled: !!key,
+    // never another trophy's list while this one loads
+    placeholderData: undefined,
+  });
 }
 
 export function useYearReview(year: number | null) {
