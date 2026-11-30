@@ -295,6 +295,13 @@ export interface WorkoutStreams {
    * while the workout was paused). Parts are drawn separately; distance and elevation are not counted across.
    */
   breaks?: number[];
+  /**
+   * Lift rides of a lift-served sport (SportInfo.lifts: alpine skiing, snowboarding) as [start, end) index ranges:
+   * samples start … end−1 ride the lift from the bottom (start) to the top (end − 1); see detectLifts. On the segments
+   * of a ride `moving` is 0 and `dist` stands still, so moving time, distance and speed are the runs'; its height gain
+   * is no climbing (trackPieces, stitchElevation). Missing when there is none.
+   */
+  lifts?: [number, number][];
 }
 
 /**
