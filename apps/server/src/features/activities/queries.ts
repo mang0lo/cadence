@@ -1,4 +1,5 @@
 import {
+  LIFT_SPORTS,
   SPORTS,
   defaultWorkoutName,
   placeSearchNames,
@@ -162,12 +163,15 @@ export function listWhere(athleteId: number, f: ListFilter): { sql: string; para
   return { sql: where.join(' AND '), params };
 }
 
+/** The elevation an activity shows: the descent for lift-served sports (SportInfo.lifts), else the gain. */
+const SHOWN_ELEVATION = `CASE WHEN sport IN (${LIFT_SPORTS.map((s) => `'${s}'`).join(', ')}) THEN elevation_loss_m ELSE elevation_gain_m END`;
+
 export const SORT_EXPR: Record<ActivitySort, string> = {
   start: 'start_ts',
   distance: 'distance_m',
   time: 'COALESCE(moving_s, duration_s)',
   pace: 'avg_speed',
-  elevation: 'elevation_gain_m',
+  elevation: SHOWN_ELEVATION,
   hr: 'avg_hr',
   effort: 'effort',
 };

@@ -165,6 +165,8 @@ export interface WorkoutSummary {
   distanceM: number | null;
   energyKcal: number | null;
   elevationGainM: number | null;
+  /** Elevation loss (m): for lift-served sports (SportInfo.lifts) the descent shown instead of the gain. */
+  elevationLossM?: number | null;
   avgHr: number | null;
   maxHr: number | null;
   /** Average speed in m/s (distance / moving time when available, else / duration). */

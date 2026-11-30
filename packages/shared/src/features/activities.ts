@@ -110,7 +110,7 @@ export interface ActivityListQuery {
   q?: string;
   hasRoute?: boolean;
   includeHidden?: boolean;
-  /** 'time' = moving time, 'pace' = average speed. */
+  /** 'time' = moving time, 'pace' = average speed, 'elevation' = the gain (lift-served sports: the descent). */
   sort?: ActivitySort;
   order?: 'asc' | 'desc';
   limit?: number;
