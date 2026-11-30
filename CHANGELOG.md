@@ -10,10 +10,11 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
 - **Alpine skiing and snowboarding**: lift rides no longer count as climbing, moving time or distance. Cadence finds
   them in the track (a ride climbs faster than a person does) and leaves them out of the activity and of every total
   built from it: elevation goals, trophies, challenges, Progress and the reviews. A ski day shows its descent instead
-  of the elevation gain and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run)
-  in place of the climbs; its distance, moving time and speed are the runs'. It gets no km splits, aerobic decoupling
-  or efficiency any more. Cross-country skiing is unchanged. After the update Cadence recomputes every activity once in
-  the background.
+  of the elevation gain (on its card, in the list, in the week and month review and as *Most descent* among the
+  records' highlights) and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run);
+  climbs only show where it went up on foot, as on a ski tour. Its distance, moving time and speed are the runs', and a
+  segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Cross-country skiing
+  is unchanged. After the update Cadence recomputes every activity once in the background.
 - **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
   so altimeter noise is no climbing.
 
