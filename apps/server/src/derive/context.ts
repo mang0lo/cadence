@@ -8,8 +8,10 @@ import type { DeriveChanges, DeriveContext } from '../features/types';
  * 4: duplicates decided per workout (both halves of a split session stay, a hidden workout is never the original),
  *    cadence from steps only with enough coverage, countries along the whole route, no stale (cached) GPS fixes as the
  *    start, hard repetitions with standing recoveries.
+ * 5: lift rides of alpine skiing and snowboarding (WorkoutStreams.lifts) are neither climbing, moving time nor distance;
+ *    their elevation loss is the descent of the runs.
  */
-export const DERIVE_VERSION = 4;
+export const DERIVE_VERSION = 5;
 /** Version of the gzip JSON stored in workout_streams. */
 export const STREAMS_VERSION = 1;
 
