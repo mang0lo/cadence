@@ -43,9 +43,10 @@ export default function TrophyPage() {
         <div className="space-y-4">
           <TrophyHeader a={first.achievement} />
           <Card>
-            <CardHeader title={trophyListTitle(t, first)} subtitle={listNote(t, first)} icon={ListOrdered} />
+            <CardHeader title={trophyListTitle(t, first)} icon={ListOrdered} />
+            <p className="-mt-2 mb-3 text-xs text-fg-3">{listNote(t, first)}</p>
             {(first.achievement.group === 'rings' || first.unit === 'challenge') && (
-              <p className="mb-3 flex items-start gap-1.5 text-xs text-fg-3">
+              <p className="-mt-1 mb-3 flex items-start gap-1.5 text-xs text-fg-3">
                 <Info size={14} className="mt-px shrink-0" aria-hidden />
                 {t(first.unit === 'challenge' ? 'consistency.trophy.challengesNote' : 'consistency.trophy.ringsNote')}
               </p>
