@@ -8,6 +8,8 @@ import type {
   ActivityAnalysis,
   ActivityListPage,
   ImportJob,
+  MapsSegmentDetail,
+  MapsSegmentSource,
   Page,
   PeriodReview,
   ProgressRecordsResponse,
@@ -130,6 +132,23 @@ describe('a ski day imported from Apple Health', () => {
     const descent = r.highlights.find((h) => h.key === 'descent');
     expect(descent?.workout.id).toBe(id);
     near(descent?.value, truth.descentM, 0.04);
+  });
+
+  it('lets no segment span a lift ride', async () => {
+    const s = await getJson<WorkoutStreams>(`/api/workouts/${id}/streams`);
+    const src = await getJson<MapsSegmentSource>(`/api/maps/segments/source/${id}`);
+    // the editor cuts the route at every lift ride (its distance stands still there) as at a break
+    expect(src.breaksM).toEqual(s.lifts!.map(([a]) => Math.round(s.dist![a]! * 10) / 10));
+    const [lift1, lift2] = src.breaksM as [number, number];
+    const post = (startM: number, endM: number, name: string) =>
+      app.inject({ method: 'POST', url: '/api/maps/segments', payload: { workoutId: id, startM, endM, name } });
+    expect((await post(0, lift1 + 500, 'Up the gondola')).statusCode).toBe(400);
+    // the first run, between the first two lift rides
+    const res = await post(lift1 + 50, lift2 - 50, 'First run');
+    expect(res.statusCode, res.body).toBe(201);
+    const seg = res.json<MapsSegmentDetail>().segment;
+    expect(seg.elevationGainM!).toBeLessThan(30);
+    expect(seg.elevationLossM!).toBeGreaterThan(300);
   });
 
   it('lists the ski day with its descent in the week in review', async () => {

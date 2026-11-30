@@ -4,6 +4,7 @@ import {
   segmentSports,
   valueAtDistance,
   type MapsSegmentEffort,
+  type WorkoutStreams,
 } from '@cadence/shared';
 import { getStreams } from '../../core/workouts';
 import { trackParts } from '../../derive/streams';
@@ -80,6 +81,14 @@ export interface NewSegment {
 }
 
 /**
+ * Stream indices a segment cannot span, ascending: where a new part of the track starts (WorkoutStreams.breaks) and the
+ * bottom of every lift ride (WorkoutStreams.lifts) — the distance does not grow across either.
+ */
+export function cutsOf(s: Pick<WorkoutStreams, 'breaks' | 'lifts'>): number[] {
+  return [...(s.breaks ?? []), ...(s.lifts ?? []).map(([a]) => a)].sort((x, y) => x - y);
+}
+
+/**
  * Cut the segment out of a workout's route, store it and match it against every compatible GPS workout. The matching
  * runs in short slices that give the event loop a turn in between, so other requests are not held up meanwhile.
  */
@@ -101,11 +110,14 @@ export async function createSegment(
   const startM = Math.max(0, Math.min(total, input.startM));
   const endM = Math.max(0, Math.min(total, input.endM));
   if (endM - startM < MIN_SEGMENT_M) throw badRequest(`A segment has to be at least ${MIN_SEGMENT_M} m long`);
-  // the distance does not grow across a break (travelled while paused): a segment cannot bridge it
-  for (const k of s.breaks ?? []) {
+  // the distance does not grow across a break (travelled while paused) or along a lift ride (WorkoutStreams.lifts): a
+  // segment cannot bridge either
+  for (const k of cutsOf(s)) {
     const at = s.dist[k];
     if (at !== undefined && at > startM && at < endM)
-      throw badRequest('A segment has to lie within one part of the activity (it was paused and continued elsewhere)');
+      throw badRequest(
+        'A segment has to lie within one part of the activity (it cannot span a lift ride or a pause after which the activity went on elsewhere)',
+      );
   }
 
   const dense = sliceStream({ lat: s.lat, lon: s.lon, dist: s.dist, ele: s.ele }, startM, endM);
