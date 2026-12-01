@@ -25,8 +25,8 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   is unchanged. After the update Cadence recomputes every activity once in the background.
 - **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
   so altimeter noise is no climbing.
-- **Triathlon trophies**: the activity that earned one is the first leg of the triathlon, no longer an earlier swim,
-  ride or run that day (such as a warm-up).
+- **Triathlon trophies**: the activity that earned one is the first of the triathlon's legs (the day's longest swim,
+  ride and run), no longer a shorter swim, ride or run before it (such as a warm-up).
 
 ## [1.1.0] – 2026-11-28
 
