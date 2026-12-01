@@ -529,9 +529,9 @@ export class CorosSync {
         const m = await this.syncMobile(athleteId, acct, p.full);
         p.healthDays = Math.max(p.healthDays, m.days);
         p.sleepNights = m.nights;
-        // The rings shown changed: the trophies a derive stored from them (Trophies page, reviews) are out of date. A
-        // light derive brings them up to date (no workouts, no health records: the sync refreshed those itself). The
-        // import queued above may have derived before the rings were stored; a derive still waiting takes this one in.
+        // The rings shown changed, and with them the trophies a derive stores (Trophies page, reviews): a light derive
+        // (no workouts, no health records: the sync refreshed those itself) brings them up to date. The import queued
+        // above may have derived before the rings were stored; a rederive still waiting in the queue takes this one in.
         if (m.ringsFrom)
           this.deps.jobs.enqueueDerive(athleteId, {
             origin: 'connect',

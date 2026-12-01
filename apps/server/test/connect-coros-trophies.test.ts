@@ -1,5 +1,5 @@
 /**
- * COROS rings and the stored trophies: the Trophies page, the reviews and What's new read the trophies a derive stored
+ * COROS rings and the stored trophies: the Trophies page and the reviews read the trophies a derive stored
  * (consistency_achievements), the trophy page evaluates its trophy on every request. A COROS sync that changes the
  * rings shown in activity_summaries queues a light derive, so the two agree again once it ran.
  */

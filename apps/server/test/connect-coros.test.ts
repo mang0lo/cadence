@@ -743,8 +743,8 @@ describe('COROS health sync', () => {
     const { fake, sync, derives } = setup([], healthDays(today, 10));
     await sync.connect(1, 'me@example.com', 'secret', 'eu');
     await sync.start(1);
-    // the Trophies page, the reviews and What's new read trophies stored by a derive: a light one (no workouts, no
-    // health records: the sync refreshed those itself) from the first day whose rings changed
+    // the Trophies page and the reviews read the trophies a derive stored: a light one (no workouts, no health
+    // records: the sync refreshed those itself) from the first day whose rings changed
     expect(derives).toEqual([{ origin: 'connect', workoutIds: [], sinceDay: addDays(today, -9), records: false }]);
     // the same rings again (also on a full sync): nothing to rebuild
     await sync.start(1);
