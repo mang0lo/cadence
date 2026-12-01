@@ -1,5 +1,11 @@
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { DISTANCE_TOLERANCE, TRIATHLON_DISTANCES, type TrophyEntryUnit } from '@cadence/shared';
+import { DISTANCE_TOLERANCE, TRIATHLON_DISTANCES, type TrophyEntry, type TrophyEntryUnit } from '@cadence/shared';
+import { migrateAll } from '../src/app';
+import { updateSettings } from '../src/core/settings';
+import { openDb, run, tx, type Db } from '../src/db/db';
 import {
   buildCatalog,
   contributionsOf,
@@ -16,13 +22,14 @@ import {
   type EvalWorkout,
 } from '../src/features/consistency/achievements';
 import { localParts } from '../src/features/consistency/days';
+import { trophiesResponse, trophyDetail } from '../src/features/consistency/trophies';
 
 /**
  * Every trophy and what counts for it against a naive reading of the rules, written without the code under test
  * (no prepare, no streak or day helpers): random histories of many seeds with starts at the hour boundaries in time
  * zones from −10 to +14 h, equal start times, multisport legs (also across midnight), distances right at a trophy's
  * distance and the GPS tolerance, ring days at the edge of a closed ring and challenges in any order.
- * `TROPHY_SEEDS=2000 npx vitest run test/consistency-trophy-oracle.test.ts` runs more seeds.
+ * `TROPHY_SEEDS=2000 TROPHY_DB_SEEDS=100 npx vitest run test/consistency-trophy-oracle.test.ts` runs more seeds.
  */
 const SEEDS = Number(process.env.TROPHY_SEEDS) || 40;
 const EPS = 1e-6;
@@ -398,5 +405,98 @@ describe('every trophy and its list against a naive reading of the rules', () =>
     for (const k of ['longest', 'triathlon']) for (const s of ['qualifying:earned:some', 'best:open:some', 'best:open:none']) expect(seen, k).toContain(`${k}:${s}`);
     for (const k of ['daily_streak', 'weekly_streak', 'move_streak', 'exercise_streak', 'stand_streak'])
       for (const s of ['earned_run:earned:some', 'best_run:open:some', 'best_run:open:none']) expect(seen, k).toContain(`${k}:${s}`);
+  });
+});
+
+describe('the trophy page from the database', () => {
+  interface Row {
+    name: string;
+    sport: string;
+    start_ts: number;
+    tz_min: number;
+    distance_m: number;
+    elevation_gain_m: number;
+  }
+  /** Stores a history's workouts (with their legs) and rings; returns the visible rows by id. */
+  function store(db: Db, athleteId: number, h: ReturnType<typeof history>, o: { idOffset: number; rings?: boolean; flag?: (id: number) => { hidden?: boolean; duplicateOf?: number } }) {
+    const rows = new Map<number, Row>();
+    tx(db, () => {
+      for (const w of h.input.workouts) {
+        const id = w.id + o.idOffset;
+        const row: Row = { name: w.id % 3 ? '' : `Workout ${id}`, sport: w.sport, start_ts: w.startTs, tz_min: h.wall.get(w)!.tzMin, distance_m: w.distanceM, elevation_gain_m: w.elevationM };
+        const f = o.flag?.(id) ?? {};
+        run(
+          db,
+          `INSERT INTO workouts (id, athlete_id, ext_key, name, activity_type, sport, start_ts, end_ts, tz_min, duration_s, distance_m, elevation_gain_m, hidden, duplicate_of)
+           VALUES (?, ?, ?, ?, 'HKWorkoutActivityTypeOther', ?, ?, ?, ?, 1800, ?, ?, ?, ?)`,
+          [id, athleteId, `k${id}`, row.name, row.sport, row.start_ts, row.start_ts + 1800, row.tz_min, row.distance_m, row.elevation_gain_m, f.hidden ? 1 : 0, f.duplicateOf ?? null],
+        );
+        if (!f.hidden && f.duplicateOf === undefined) rows.set(id, row);
+      }
+      (h.input.legs ?? []).forEach((l, idx) =>
+        run(
+          db,
+          `INSERT INTO workout_activities (workout_id, idx, activity_type, sport, start_ts, end_ts, duration_s, stats) VALUES (?, ?, 'HKWorkoutActivityTypeOther', ?, ?, ?, 600, ?)`,
+          [l.id + o.idOffset, idx, l.sport, l.startTs, l.startTs + 600, JSON.stringify([{ type: 'HKQuantityTypeIdentifierDistanceWalkingRunning', sum: l.distanceM }])],
+        ),
+      );
+      for (const x of o.rings === false ? [] : h.input.rings)
+        run(
+          db,
+          `INSERT OR IGNORE INTO activity_summaries (athlete_id, day, active_energy_kcal, active_energy_goal_kcal, exercise_min, exercise_goal_min, stand_hours, stand_goal_hours)
+           VALUES (?, ?, ?, 1, ?, 1, ?, 1)`,
+          [athleteId, x.day, x.move, x.exercise, x.stand],
+        );
+    });
+    return rows;
+  }
+
+  const dbSeeds = Number(process.env.TROPHY_DB_SEEDS) ? Array.from({ length: Number(process.env.TROPHY_DB_SEEDS) }, (_, i) => i + 1) : [3, 31, 36];
+  it.each(dbSeeds)('pages through what counts for every trophy, without hidden, duplicate or other athletes’ activities (seed %i)', (seed) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'cadence-trophy-oracle-'));
+    const db = openDb(path.join(dir, 'cadence.db'));
+    try {
+      migrateAll(db);
+      const h = history(seed);
+      updateSettings(db, 1, { weekStart: h.input.weekStart });
+      run(db, "INSERT INTO athletes (id, name) VALUES (2, 'Other')");
+      const rows = store(db, 1, h, { idOffset: 0 });
+      const visible = [...rows.keys()];
+      // hidden activities and duplicates of visible ones (multisport legs included), another athlete's history
+      const r = rng(seed);
+      store(db, 1, history(seed + 1000), { idOffset: 500_000, rings: false, flag: () => (r() < 0.5 || !visible.length ? { hidden: true } : { duplicateOf: visible[Math.floor(r() * visible.length)]! }) });
+      store(db, 2, history(seed + 2000), { idOffset: 900_000 });
+
+      const stored = new Map(trophiesResponse(db, 1).achievements.map((a) => [a.key, a]));
+      const catalog = buildCatalog({ sports: h.input.workouts.map((w) => w.sport), hasRings: h.input.rings.length > 0 });
+      expect([...stored.keys()]).toEqual(catalog.map((d) => d.key));
+      const activity = (e: EntryWorkout) => {
+        const w = rows.get(e.id)!;
+        return { id: e.id, name: w.name, sport: w.sport, startTs: w.start_ts, tzMin: w.tz_min, distanceM: w.distance_m, elevationGainM: w.elevation_gain_m, leg: e.leg };
+      };
+      catalog.forEach((d, i) => {
+        const limit = i % 5 === 0 ? 1 + Math.floor(r() * 30) : 500;
+        const items: TrophyEntry[] = [];
+        let first: ReturnType<typeof trophyDetail> = null;
+        for (let offset = 0; ; offset += limit) {
+          const page = trophyDetail(db, 1, d.key, { limit, offset })!;
+          first ??= page;
+          expect(page, d.key).toMatchObject({ limit, offset, total: first.total, earningIndex: first.earningIndex, achievement: first.achievement });
+          items.push(...page.items);
+          if (offset + limit >= page.total) break;
+        }
+        expect(first!.achievement, d.key).toEqual(stored.get(d.key));
+        expect(first!.earningIndex, d.key).toBe(items.findIndex((e) => e.earning) < 0 ? null : items.findIndex((e) => e.earning));
+        if (d.kind === 'challenges') return; // their days come from the database's monthly challenges
+        const want = expected(d, h.input);
+        expect(first, d.key).toMatchObject({ unit: want.contributions.unit, basis: want.contributions.basis, run: want.contributions.run, total: want.contributions.entries.length });
+        expect(first!.achievement, d.key).toMatchObject({ progress: want.result.progress, earnedDay: want.result.earnedDay, workout: want.result.workoutId === null ? null : { id: want.result.workoutId } });
+        expect(items, d.key).toEqual(want.contributions.entries.map(({ workouts, challenge, ...e }) => ({ ...e, activities: workouts.map(activity), challenge })));
+      });
+      expect(trophyDetail(db, 1, 'early_bird.11', { limit: 50, offset: 0 })).toBeNull();
+    } finally {
+      db.close();
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
