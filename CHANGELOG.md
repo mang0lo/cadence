@@ -10,8 +10,8 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
 - **What counts for a trophy**: click a trophy (on the Trophies page, in *What's new* and in the week, month and year
   reviews) to see everything that counts for it, from the same rules as the trophy itself: the activities with their
   start time, distance or climbing and the running total, the activities or triathlon days that reach a distance (or
-  your best attempt so far), the days, weeks or weekends of a streak, the ring days and the completed challenges. The
-  activity that earned the trophy is highlighted; hidden activities and duplicates never count.
+  your best attempt so far), the days or weeks of a streak, the weekends, perfect weeks and ring days and the completed
+  challenges. The activity that earned the trophy is highlighted; hidden activities and duplicates never count.
 
 ### Fixed
 
