@@ -15,7 +15,6 @@ import type {
   ReviewPeriod,
   SportCount,
   StreakSummary,
-  TrophiesResponse,
   TrophyDetail,
   YearReview,
 } from '@cadence/shared';
@@ -50,9 +49,8 @@ export function useGoals() {
   return useApi<GoalsResponse>(['consistency', 'goals'], '/consistency/goals', { today: todayKey() });
 }
 
-export function useTrophies() {
-  return useApi<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', { today: todayKey() });
-}
+// in a small module of its own, which the app shell's What's new note imports
+export { useTrophies } from './whatsNew';
 
 /** The query behind useTrophy. */
 export const trophyQuery = (key: string | undefined) =>
