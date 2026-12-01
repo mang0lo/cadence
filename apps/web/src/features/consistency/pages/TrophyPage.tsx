@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { memo, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, CircleCheck, Info, ListOrdered, Trophy } from 'lucide-react';
 import { workoutTitle, type Achievement, type TrophyActivity, type TrophyDetail, type TrophyEntry } from '@cadence/shared';
@@ -207,8 +207,11 @@ function TrophyHeader({ a }: { a: Achievement }) {
   );
 }
 
-/** One entry: its position, what it is (activity, day, week, weekend, challenge), its activities and what makes it count. */
-function EntryRow({ d, e, n }: { d: TrophyDetail; e: TrophyEntry; n: number }) {
+/**
+ * One entry: its position, what it is (activity, day, week, weekend, challenge), its activities and what makes it count.
+ * A memo: "Show more" renders only the new rows (the first page and the entries shown keep their identity).
+ */
+const EntryRow = memo(function EntryRow({ d, e, n }: { d: TrophyDetail; e: TrophyEntry; n: number }) {
   const { t, lang } = useI18n();
   const fmt = useFormat();
   const kind = d.achievement.kind;
@@ -249,7 +252,7 @@ function EntryRow({ d, e, n }: { d: TrophyDetail; e: TrophyEntry; n: number }) {
       )}
     </li>
   );
-}
+});
 
 /** An activity of an entry: sport, title (link), start in its own time zone, and the leg that counts. */
 function ActivityLine({ a }: { a: TrophyActivity }) {
