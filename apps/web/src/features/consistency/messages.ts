@@ -422,7 +422,8 @@ export const messages: Dictionary = {
         perfect_week: 'Weeks in which you closed all three rings every day, starting on your first day of the week.',
         double_move: 'Days on which you reached at least 200 % of your Move goal.',
         challenges: 'Every monthly challenge you completed.',
-        triathlon: 'Days with a swim, a ride and a run of these distances — separate activities or one multisport workout.',
+        triathlon:
+          'Days with a swim, a ride and a run of these distances — separate activities or one multisport workout. The legs are the day’s longest swim, ride and run, each counting up to its distance.',
       },
     },
     challenges: {
@@ -1011,7 +1012,8 @@ export const messages: Dictionary = {
         perfect_week: 'Wochen, in denen du jeden Tag alle drei Ringe geschlossen hast, ab deinem ersten Wochentag gerechnet.',
         double_move: 'Tage, an denen du mindestens 200 % deines Bewegungsziels erreicht hast.',
         challenges: 'Alle Monats-Challenges, die du geschafft hast.',
-        triathlon: 'Tage mit Schwimmen, Radfahren und Laufen über diese Distanzen – einzeln oder als ein Multisport-Training.',
+        triathlon:
+          'Tage mit Schwimmen, Radfahren und Laufen über diese Distanzen – einzeln oder als ein Multisport-Training. Die Teilstrecken sind die längste Schwimm-, Rad- und Laufeinheit des Tages; jede zählt bis zu ihrer Distanz.',
       },
     },
     challenges: {

@@ -172,6 +172,12 @@ describe('trophy list heading', () => {
     for (const kind of kinds)
       for (const t of [tEn, tDe]) expect(t(`consistency.trophy.rules.${kind}`), kind).not.toMatch(/consistency\./);
   });
+
+  it('says which activities are the legs of a triathlon day and that a leg counts up to its distance', () => {
+    // the best day of an Olympic triathlon with a 72 km ride is worth 40 km for the ride
+    expect(tEn('consistency.trophy.rules.triathlon')).toMatch(/legs are the day’s longest swim, ride and run.*up to its distance/);
+    expect(tDe('consistency.trophy.rules.triathlon')).toMatch(/längste Schwimm-, Rad- und Laufeinheit des Tages.*bis zu ihrer Distanz/);
+  });
 });
 
 describe('what makes an entry count', () => {
