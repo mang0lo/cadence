@@ -35,7 +35,9 @@ import { skiDay, writeSkiExport, type SkiDay } from './ski-fixture';
 const META_KEY = 'consistency.achievementsMeta';
 const TODAY = '2026-03-02';
 const ALPINE_100K = 'sport_distance.alpine_ski.100000';
-const DAYS = Array.from({ length: 6 }, (_, i) => skiDay({ startTs: Date.UTC(2026, 1, 14 + i, 8, 0, 0) / 1000, seed: 42 + i }));
+const DAYS = Array.from({ length: 6 }, (_, i) =>
+  skiDay({ startTs: Date.UTC(2026, 1, 14 + i, 8, 0, 0) / 1000, seed: 42 + i }),
+);
 
 let dir: string;
 let base: string;
@@ -152,7 +154,8 @@ async function deriveUpToTrophies(db: Db): Promise<void> {
 /** Every trophy as the Trophies page shows it and as its own page (GET /api/consistency/trophies/:key) does. */
 function views(db: Db) {
   const page = trophiesResponse(db, 1, TODAY).achievements;
-  const show = (a: { earned: boolean; earnedDay: string | null }) => (a.earned ? `earned ${a.earnedDay}` : 'not earned');
+  const show = (a: { earned: boolean; earnedDay: string | null }) =>
+    a.earned ? `earned ${a.earnedDay}` : 'not earned';
   return page.map((a) => ({
     key: a.key,
     trophies: show(a),
@@ -243,7 +246,7 @@ describe('trophies after an update that re-derives every workout', () => {
     expect(after).toContain('longest.run.5000@2026-03-01');
     control.close();
 
-    // cancelled before it re-derived a workout, or right after it re-derived all of them (and the trophies opened again)
+    // cancelled before it re-derived a workout, or right after it re-derived all of them (and trophies opened again)
     const stops: [string, (db: Db) => () => boolean, boolean][] = [
       ['before', () => () => true, false],
       ['after core.workouts', (db) => () => outdated(db) === 0, false],
@@ -274,7 +277,10 @@ describe('trophies after an update that re-derives every workout', () => {
     expect(rows.filter((r) => r.trophies !== r.trophy)).toEqual([]);
     // the month in review lists only trophies its activities earned
     const review = periodReview(db, 1, 'month', '2026-02', TODAY).trophies;
-    const live = review.map((a) => ({ key: a.key, day: trophyDetail(db, 1, a.key, { limit: 1, offset: 0 })!.achievement.earnedDay }));
+    const live = review.map((a) => ({
+      key: a.key,
+      day: trophyDetail(db, 1, a.key, { limit: 1, offset: 0 })!.achievement.earnedDay,
+    }));
     expect(live.filter((a) => a.day !== review.find((r) => r.key === a.key)!.earnedDay)).toEqual([]);
     db.close();
   }, 120_000);
