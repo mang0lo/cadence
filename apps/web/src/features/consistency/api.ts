@@ -1,5 +1,5 @@
 /** Data hooks of the consistency feature. Query keys start with 'consistency' (invalidated after imports). */
-import { useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
+import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import type {
   CalendarResponse,
@@ -54,9 +54,9 @@ export function useTrophies() {
   return useApi<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', { today: todayKey() });
 }
 
-/** A trophy and what counts for it, TROPHY_PAGE entries per page (`fetchNextPage` loads more). */
-export function useTrophy(key: string | undefined) {
-  return useInfiniteQuery({
+/** The query behind useTrophy. */
+export const trophyQuery = (key: string | undefined) =>
+  infiniteQueryOptions({
     queryKey: ['consistency', 'trophy', key],
     queryFn: ({ pageParam, signal }) =>
       api.get<TrophyDetail>(`/consistency/trophies/${encodeURIComponent(key!)}`, { limit: TROPHY_PAGE, offset: pageParam }, signal),
@@ -65,7 +65,17 @@ export function useTrophy(key: string | undefined) {
     enabled: !!key,
     // never another trophy's list while this one loads
     placeholderData: undefined,
+    // Never stale by age: a refetch loads every page shown again, and each page replays the whole history on the
+    // server. The list changes only with the data, and every change of it invalidates this key: the end of a job
+    // (import, sync, rebuild; useImportJobs), a new name, sport or hidden flag of an activity (patchOutdates), a
+    // setting the server computes with (the first day of the week; isStaleAfter), login and "Delete all data" (every
+    // query); a restored backup reloads the app.
+    staleTime: Infinity,
   });
+
+/** A trophy and what counts for it, TROPHY_PAGE entries per page (`fetchNextPage` loads more). */
+export function useTrophy(key: string | undefined) {
+  return useInfiniteQuery(trophyQuery(key));
 }
 
 export function useYearReview(year: number | null) {
