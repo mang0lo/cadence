@@ -964,7 +964,7 @@ export const messages: Dictionary = {
       notEarned: 'Noch nicht verdient',
       earning: 'Trophäe verdient',
       soFar: 'bisher {value}',
-      leg: 'Teilstrecke {sport}',
+      leg: 'Teilstrecke: {sport}',
       showEarning: 'Zeigen, wo du sie verdient hast',
       showMore: '{count} weitere zeigen',
       shownOf: '{shown} von {total}',

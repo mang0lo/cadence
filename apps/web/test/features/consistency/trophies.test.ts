@@ -203,6 +203,12 @@ describe('what makes an entry count', () => {
       expect(trophyEntryValue(kind, entry({ value: null, activities: [activity('2026-01-01', '10:00', 60)] }), en, 'en'), kind).toBeNull();
   });
 
+  it('names the leg of a multisport workout that counts', () => {
+    expect(tEn('consistency.trophy.leg', { sport: 'Ride' })).toBe('Ride leg');
+    // the sport labels are nouns of the activity ("Radfahrt"): "Teilstrecke Radfahrt" read awkwardly
+    expect(tDe('consistency.trophy.leg', { sport: 'Radfahrt' })).toBe('Teilstrecke: Radfahrt');
+  });
+
   it('adds up distances and climbing, rounded down so a total never shows the target before reaching it', () => {
     expect(trophyEntryTotal('sport_distance', entry({ total: 105_000 }), en)).toBe('105 km');
     expect(trophyEntryTotal('sport_distance', entry({ total: 99_960 }), en)).toBe('99.9 km');
