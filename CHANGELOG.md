@@ -5,6 +5,14 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
 
 ## [Unreleased]
 
+### Added
+
+- **What counts for a trophy**: click a trophy (on the Trophies page, in *What's new* and in the week, month and year
+  reviews) to see everything that counts for it, from the same rules as the trophy itself: the activities with their
+  start time, distance or climbing and the running total, the activities or triathlon days that reach a distance (or
+  your best attempt so far), the days, weeks or weekends of a streak, the ring days and the completed challenges. The
+  activity that earned the trophy is highlighted; hidden activities and duplicates never count.
+
 ### Fixed
 
 - **Alpine skiing and snowboarding**: lift rides no longer count as climbing, moving time or distance. Cadence finds
@@ -17,6 +25,8 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   is unchanged. After the update Cadence recomputes every activity once in the background.
 - **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
   so altimeter noise is no climbing.
+- **Triathlon trophies**: the activity that earned one is the first leg of the triathlon, no longer an earlier swim,
+  ride or run that day (such as a warm-up).
 
 ## [1.1.0] – 2026-11-28
 
