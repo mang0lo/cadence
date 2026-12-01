@@ -9,7 +9,7 @@ import { SportIcon, sportColorVar, sportLabel } from '@/lib/sports';
 import { useTrophy } from '../api';
 import { achievementIcon, Medallion } from '../components/Medallion';
 import { achievementDesc, achievementProgress, achievementTitle, challengeTitle } from '../components/TrophyParts';
-import { trophyEntryTotal, trophyEntryValue, trophyListTitle, trophyMoreCount, trophyPagesAgree } from '../lib';
+import { trophyEmptyText, trophyEntryTotal, trophyEntryValue, trophyListTitle, trophyMoreCount, trophyPagesAgree } from '../lib';
 
 /**
  * One trophy (/trophies/:key): the medallion, the rule, the progress or the day and activity that earned it, and what
@@ -17,7 +17,7 @@ import { trophyEntryTotal, trophyEntryValue, trophyListTitle, trophyMoreCount, t
  * first, the one that earned it highlighted.
  */
 export default function TrophyPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { key } = useParams();
   const q = useTrophy(key);
   const pages = q.data?.pages ?? [];
@@ -88,7 +88,7 @@ export default function TrophyPage() {
           <TrophyHeader a={first.achievement} />
           <Card>
             <CardHeader
-              title={trophyListTitle(t, first)}
+              title={trophyListTitle(t, lang, first)}
               icon={ListOrdered}
               actions={
                 first.earningIndex !== null &&
@@ -107,7 +107,7 @@ export default function TrophyPage() {
               </p>
             )}
             {first.total === 0 ? (
-              <EmptyState className="py-6" icon={Trophy} title={t(`consistency.trophy.empty.${emptyKey(first)}`)} />
+              <EmptyState className="py-6" icon={Trophy} title={trophyEmptyText(t, lang, first)} />
             ) : (
               <ol className="divide-y divide-border">
                 {pages.flatMap((p) =>
@@ -151,11 +151,6 @@ function listNote(t: TFunction, d: TrophyDetail): string {
   const rule = t(`consistency.trophy.rules.${d.achievement.kind}`);
   const withActivities = d.achievement.group !== 'rings' && d.unit !== 'challenge';
   return withActivities ? `${rule} ${t('consistency.trophy.hiddenNote')}` : rule;
-}
-
-function emptyKey(d: TrophyDetail): 'counted' | 'best' | 'run' {
-  if (d.basis === 'best' || d.basis === 'qualifying') return 'best';
-  return d.basis === 'counted' ? 'counted' : 'run';
 }
 
 /** The trophy: medallion, title, tier and group, the rule, and the day + activity that earned it or the progress. */

@@ -383,7 +383,7 @@ export const messages: Dictionary = {
       challengesNote: 'Completed monthly challenges count here, not single activities.',
       empty: {
         counted: 'Nothing counts for this trophy yet.',
-        best: 'No activity with a distance yet.',
+        best: { activity: 'No activity ({sport}) with a distance yet.', tri_day: 'No swim, ride or run with a distance yet.' },
         run: 'No streak yet.',
       },
       list: {
@@ -398,7 +398,7 @@ export const messages: Dictionary = {
           activity: { one: '{count} activity reaches the distance', other: '{count} activities reach the distance' },
           tri_day: { one: '{count} triathlon day', other: '{count} triathlon days' },
         },
-        best: { activity: 'Your longest activity so far', tri_day: 'Your best triathlon day so far' },
+        best: { activity: 'Your longest activity so far ({sport})', tri_day: 'Your best triathlon day so far' },
         earnedRun: { day: 'The {count}-day streak that earned it', week: 'The {count}-week streak that earned it' },
         bestRun: {
           day: { one: 'Your longest streak so far: {count} day', other: 'Your longest streak so far: {count} days' },
@@ -972,7 +972,7 @@ export const messages: Dictionary = {
       challengesNote: 'Hier zählen geschaffte Monats-Challenges, nicht einzelne Aktivitäten.',
       empty: {
         counted: 'Für diese Trophäe zählt noch nichts.',
-        best: 'Noch keine Aktivität mit Distanz.',
+        best: { activity: 'Noch keine Aktivität ({sport}) mit Distanz.', tri_day: 'Noch keine Schwimm-, Rad- oder Laufeinheit mit Distanz.' },
         run: 'Noch keine Serie.',
       },
       list: {
@@ -987,7 +987,7 @@ export const messages: Dictionary = {
           activity: { one: '{count} Aktivität erreicht die Distanz', other: '{count} Aktivitäten erreichen die Distanz' },
           tri_day: { one: '{count} Triathlon-Tag', other: '{count} Triathlon-Tage' },
         },
-        best: { activity: 'Deine bisher längste Aktivität', tri_day: 'Dein bisher bester Triathlon-Tag' },
+        best: { activity: 'Deine bisher längste Aktivität ({sport})', tri_day: 'Dein bisher bester Triathlon-Tag' },
         earnedRun: { day: 'Die {count}-Tage-Serie, mit der du sie verdient hast', week: 'Die {count}-Wochen-Serie, mit der du sie verdient hast' },
         bestRun: {
           day: { one: 'Deine bisher längste Serie: {count} Tag', other: 'Deine bisher längste Serie: {count} Tage' },
