@@ -25,8 +25,9 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   track has no elevation (or there is no track), no ride can be found: its distance and moving time include the rides,
   it counts no climbing (the recorded ascent includes the rides) and it has no *Runs & lifts* card. Cross-country
   skiing is unchanged. After the update Cadence recomputes every activity once in the background.
-- **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
-  so altimeter noise is no climbing.
+- **Activity page**: the climbing of a selected section is counted like the elevation gain Cadence computes from the
+  track (smoothed), so altimeter noise is no climbing. Where the watch recorded the ascent, the activity's own
+  elevation gain is that one, so the two can differ.
 - **Triathlon trophies**: the activity that earned one is the first of the triathlon's legs (the day's longest swim,
   ride and run), no longer a shorter swim, ride or run before it (such as a warm-up).
 
