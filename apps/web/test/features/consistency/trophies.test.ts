@@ -9,6 +9,8 @@ import {
   trophyEntryTotal,
   trophyEntryValue,
   trophyListTitle,
+  trophyMoreCount,
+  trophyPagesAgree,
   trophyPath,
 } from '@/features/consistency/lib';
 import { messages } from '@/features/consistency/messages';
@@ -59,6 +61,25 @@ describe('trophy page address and paging', () => {
     expect(nextTrophyOffset({ offset: 0, items: [], total: 0 })).toBeUndefined();
     // an empty page never asks for the same page again
     expect(nextTrophyOffset({ offset: 50, items: [], total: 120 })).toBeUndefined();
+  });
+
+  it('says how many entries the next page adds, from the last page and never below zero', () => {
+    expect(trophyMoreCount({ offset: 0, items: Array(50).fill(entry()), total: 120 })).toBe(50);
+    expect(trophyMoreCount({ offset: 50, items: Array(50).fill(entry()), total: 120 })).toBe(20);
+    expect(trophyMoreCount({ offset: 100, items: Array(20).fill(entry()), total: 120 })).toBe(0);
+    // the list shrank under a later page: no "Show -40 more"
+    expect(trophyMoreCount({ offset: 50, items: Array(10).fill(entry()), total: 20 })).toBe(0);
+  });
+
+  it('notices pages of different lists (the history changed between two of them)', () => {
+    expect(trophyPagesAgree([])).toBe(true);
+    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }])).toBe(true);
+    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 120, earningIndex: 9 }])).toBe(true);
+    // an activity hidden or imported between two "Show more"
+    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 119, earningIndex: 9 }])).toBe(false);
+    // the same number of entries, but another one earned the trophy
+    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 120, earningIndex: 10 }])).toBe(false);
+    expect(trophyPagesAgree([{ total: 3, earningIndex: null }, { total: 3, earningIndex: 0 }])).toBe(false);
   });
 });
 

@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, CircleCheck, Info, ListOrdered, Trophy } from 'lucide-react';
 import { workoutTitle, type Achievement, type TrophyActivity, type TrophyDetail, type TrophyEntry } from '@cadence/shared';
@@ -8,7 +9,7 @@ import { SportIcon, sportColorVar, sportLabel } from '@/lib/sports';
 import { useTrophy } from '../api';
 import { achievementIcon, Medallion } from '../components/Medallion';
 import { achievementDesc, achievementProgress, achievementTitle, challengeTitle } from '../components/TrophyParts';
-import { TROPHY_PAGE, trophyEntryTotal, trophyEntryValue, trophyListTitle } from '../lib';
+import { trophyEntryTotal, trophyEntryValue, trophyListTitle, trophyMoreCount, trophyPagesAgree } from '../lib';
 
 /**
  * One trophy (/trophies/:key): the medallion, the rule, the progress or the day and activity that earned it, and what
@@ -21,6 +22,48 @@ export default function TrophyPage() {
   const q = useTrophy(key);
   const pages = q.data?.pages ?? [];
   const first = pages[0];
+  const last = pages[pages.length - 1];
+  const shown = shownCount(pages);
+  // "Show where you earned it": the entry to scroll to once it is shown
+  const [target, setTarget] = useState<number | null>(null);
+  const [seeking, setSeeking] = useState(false);
+
+  useEffect(() => {
+    if (target === null || target >= shown) return;
+    const el = document.getElementById(entryId(target));
+    el?.scrollIntoView({ block: 'center' });
+    el?.focus({ preventScroll: true });
+    setTarget(null);
+  }, [target, shown]);
+
+  // pages of different lists (the history changed between two of them): load the list again
+  const more = async () => {
+    const r = await q.fetchNextPage();
+    if (!trophyPagesAgree(r.data?.pages ?? [])) void q.refetch();
+  };
+
+  // the entry that earned the trophy can be many pages down: load the pages up to it, then scroll to it
+  const seek = async (index: number) => {
+    setSeeking(true);
+    try {
+      let loaded = shown;
+      while (loaded <= index) {
+        const r = await q.fetchNextPage();
+        const ps = r.data?.pages ?? [];
+        if (!trophyPagesAgree(ps)) {
+          void q.refetch();
+          return;
+        }
+        const n = shownCount(ps);
+        if (r.isFetchNextPageError || n === loaded) return;
+        loaded = n;
+      }
+      setTarget(index);
+    } finally {
+      setSeeking(false);
+    }
+  };
+
   return (
     <Page>
       <div className="mb-3">
@@ -32,9 +75,10 @@ export default function TrophyPage() {
           {t('consistency.trophy.back')}
         </Link>
       </div>
-      {q.error ? (
+      {/* only without a loaded page: a failed "Show more" or background refetch keeps the trophy and its list */}
+      {q.error && !first ? (
         <ErrorState error={q.error} />
-      ) : !first ? (
+      ) : !first || !last ? (
         <div className="space-y-4">
           <Skeleton className="h-40 rounded-card" />
           <Skeleton className="h-96 rounded-card" />
@@ -43,7 +87,18 @@ export default function TrophyPage() {
         <div className="space-y-4">
           <TrophyHeader a={first.achievement} />
           <Card>
-            <CardHeader title={trophyListTitle(t, first)} icon={ListOrdered} />
+            <CardHeader
+              title={trophyListTitle(t, first)}
+              icon={ListOrdered}
+              actions={
+                first.earningIndex !== null &&
+                first.earningIndex > 0 && (
+                  <Button size="sm" variant="ghost" icon={Trophy} loading={seeking} onClick={() => void seek(first.earningIndex!)}>
+                    {t('consistency.trophy.showEarning')}
+                  </Button>
+                )
+              }
+            />
             <p className="-mt-2 mb-3 text-xs text-fg-3">{listNote(t, first)}</p>
             {(first.achievement.group === 'rings' || first.unit === 'challenge') && (
               <p className="-mt-1 mb-3 flex items-start gap-1.5 text-xs text-fg-3">
@@ -60,13 +115,24 @@ export default function TrophyPage() {
                 )}
               </ol>
             )}
-            {q.hasNextPage && (
+            {q.error && <ErrorState className="mt-3" error={q.error} />}
+            {q.hasNextPage ? (
               <div className="mt-3 flex flex-wrap items-center justify-center gap-x-3 gap-y-1">
-                <Button size="sm" loading={q.isFetchingNextPage} onClick={() => void q.fetchNextPage()}>
-                  {t('consistency.trophy.showMore', { count: Math.min(TROPHY_PAGE, first.total - shownCount(pages)) })}
+                <Button size="sm" loading={q.isFetchingNextPage} onClick={() => void more()}>
+                  {q.isFetchNextPageError
+                    ? t('common.retry')
+                    : t('consistency.trophy.showMore', { count: trophyMoreCount(last) })}
                 </Button>
-                <span className="text-xs tabular text-fg-3">{t('consistency.trophy.shownOf', { shown: shownCount(pages), total: first.total })}</span>
+                <span className="text-xs tabular text-fg-3">{t('consistency.trophy.shownOf', { shown, total: last.total })}</span>
               </div>
+            ) : (
+              q.error && (
+                <div className="mt-3 flex justify-center">
+                  <Button size="sm" loading={q.isRefetching} onClick={() => void q.refetch()}>
+                    {t('common.retry')}
+                  </Button>
+                </div>
+              )
             )}
           </Card>
         </div>
@@ -76,6 +142,9 @@ export default function TrophyPage() {
 }
 
 const shownCount = (pages: TrophyDetail[]) => pages.reduce((n, p) => n + p.items.length, 0);
+
+/** Element id of the entry at a position of the list (0 = first). */
+const entryId = (index: number) => `trophy-entry-${index}`;
 
 /** The rule behind the list, and that hidden activities and duplicates never count (activity lists). */
 function listNote(t: TFunction, d: TrophyDetail): string {
@@ -151,7 +220,12 @@ function EntryRow({ d, e, n }: { d: TrophyDetail; e: TrophyEntry; n: number }) {
   else if (d.unit === 'challenge' && e.challenge)
     label = `${challengeTitle(e.challenge, t, fmt)} · ${fmt.day(`${e.day.slice(0, 7)}-01`, 'month')}`;
   return (
-    <li className={cn('flex min-w-0 gap-3 py-2.5', e.earning && '-mx-2 rounded-control bg-accent-soft/60 px-2 sm:-mx-3 sm:px-3')}>
+    <li
+      id={entryId(n - 1)}
+      // the entry that earned the trophy takes the focus after "Show where you earned it"
+      tabIndex={e.earning ? -1 : undefined}
+      className={cn('flex min-w-0 gap-3 py-2.5', e.earning && '-mx-2 rounded-control bg-accent-soft/60 px-2 sm:-mx-3 sm:px-3')}
+    >
       <span className="w-7 shrink-0 pt-0.5 text-right text-xs tabular text-fg-3 sm:w-9">{fmt.int(n)}</span>
       <div className="min-w-0 flex-1 space-y-1.5">
         {label && <div className="text-sm font-medium text-fg">{label}</div>}

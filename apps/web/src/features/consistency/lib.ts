@@ -445,6 +445,20 @@ export function nextTrophyOffset(last: Pick<TrophyDetail, 'offset' | 'items' | '
   return last.items.length > 0 && next < last.total ? next : undefined;
 }
 
+/** How many entries the next page of a trophy's list adds ("Show N more"), from the last loaded page. */
+export function trophyMoreCount(last: Pick<TrophyDetail, 'offset' | 'items' | 'total'>): number {
+  return Math.max(0, Math.min(TROPHY_PAGE, last.total - (last.offset + last.items.length)));
+}
+
+/**
+ * Whether the loaded pages of a trophy's list belong to the same list. Each page is computed from the history at the
+ * time it was loaded, so an import, a hidden activity or the recompute after an update between two "Show more" can
+ * shift the list under the offsets (an entry twice or never); then the pages are loaded again.
+ */
+export function trophyPagesAgree(pages: Pick<TrophyDetail, 'total' | 'earningIndex'>[]): boolean {
+  return pages.every((p) => p.total === pages[0]!.total && p.earningIndex === pages[0]!.earningIndex);
+}
+
 /** Heading of a trophy's list: what the entries are and why they are listed. */
 export function trophyListTitle(t: TFunction, d: Pick<TrophyDetail, 'unit' | 'basis' | 'total' | 'run'>): string {
   switch (d.basis) {
