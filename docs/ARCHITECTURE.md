@@ -172,7 +172,9 @@ Version constants make stored results stale when their computation changes; bump
 - `ACHIEVEMENTS_VERSION` (`features/consistency/achievements.ts`): bump when trophy rules or the catalog change;
   stored results are recomputed on the next read. A trophy kind's rule lives twice in that file, in `evaluate` (the
   trophy) and `listOf` (what counts for it, `GET /api/consistency/trophies/:key`), both from the same `prepare`d
-  facts: change them together; `apps/server/test/consistency-trophy-entries.test.ts` checks that they agree.
+  facts: change them together; `apps/server/test/consistency-trophy-entries.test.ts` checks that they agree, and
+  `consistency-trophy-oracle.test.ts` checks both against its own plain reading of the rules (`expected`, change it
+  too) on random histories.
 
 ## Import and derive
 
