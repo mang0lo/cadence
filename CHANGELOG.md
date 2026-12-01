@@ -21,8 +21,10 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   of the elevation gain (on its card, in the list, in the week and month review and as *Most descent* among the
   records' highlights) and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run);
   climbs only show where it went up on foot, as on a ski tour. Its distance, moving time and speed are the runs', and a
-  segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Cross-country skiing
-  is unchanged. After the update Cadence recomputes every activity once in the background.
+  segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Where a ski day's
+  track has no elevation (or there is no track), no ride can be found: its distance and moving time include the rides,
+  it counts no climbing (the recorded ascent includes the rides) and it has no *Runs & lifts* card. Cross-country
+  skiing is unchanged. After the update Cadence recomputes every activity once in the background.
 - **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
   so altimeter noise is no climbing.
 - **Triathlon trophies**: the activity that earned one is the first of the triathlon's legs (the day's longest swim,
