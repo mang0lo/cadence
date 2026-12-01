@@ -243,19 +243,23 @@ describe('trophies after an update that re-derives every workout', () => {
     expect(after).toContain('longest.run.5000@2026-03-01');
     control.close();
 
-    // cancelled before it re-derived a workout, or right after it re-derived all of them
-    const stops: [string, (db: Db) => () => boolean][] = [
-      ['before', () => () => true],
-      ['after core.workouts', (db) => () => outdated(db) === 0],
+    // cancelled before it re-derived a workout, or right after it re-derived all of them (and the trophies opened again)
+    const stops: [string, (db: Db) => () => boolean, boolean][] = [
+      ['before', () => () => true, false],
+      ['after core.workouts', (db) => () => outdated(db) === 0, false],
+      ['after core.workouts, opened again', (db) => () => outdated(db) === 0, true],
     ];
-    for (const [when, stop] of stops) {
+    for (const [when, stop, reopen] of stops) {
       const db = oldState();
       trophiesResponse(db, 1, TODAY);
       await expect(upgrade(db, stop(db))).rejects.toBeInstanceOf(CancelledError);
+      if (reopen) trophiesResponse(db, 1, TODAY);
       const news = await importFolder(db, writeRun(path.join(dir, `run-${cases}`)));
       expect(news.filter((k) => !k.endsWith('@2026-03-01')), `cancelled ${when}`).toEqual([]);
       expect(newKeys(db).filter((k) => !k.endsWith('@2026-03-01')), `cancelled ${when}`).toEqual([]);
       expect(alpine100k(db), `cancelled ${when}`).toMatchObject({ earned: true, isNew: false });
+      // trophies opened from the re-derived values: what the import itself earned is news again
+      if (reopen) expect(news).toContain('longest.run.5000@2026-03-01');
       db.close();
     }
   }, 120_000);
@@ -275,7 +279,7 @@ describe('trophies after an update that re-derives every workout', () => {
     db.close();
   }, 120_000);
 
-  it('recomputes on every read only until the trophy step of a derive ran', async () => {
+  it('recomputes on every read only while workouts of the older derivation are left', async () => {
     const db = oldState();
     const recomputed = () => {
       run(db, 'UPDATE consistency_achievements SET updated_at = 0 WHERE athlete_id = 1');
@@ -284,8 +288,13 @@ describe('trophies after an update that re-derives every workout', () => {
     };
     expect(recomputed()).toBe(true);
     expect(recomputed()).toBe(true);
+    // re-derived: the next read stores them for good
+    await deriveUpToTrophies(db);
+    expect(recomputed()).toBe(true);
+    expect(recomputed()).toBe(false);
     await upgrade(db);
     expect(recomputed()).toBe(false);
+    expect(newKeys(db)).toEqual([]);
     db.close();
   }, 120_000);
 });

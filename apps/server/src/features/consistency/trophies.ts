@@ -48,7 +48,7 @@ interface AchievementsMeta {
   weekStart?: number;
   /** DERIVE_VERSION of the workouts they were computed from. */
   derive?: number;
-  /** Computed by a read while workouts of an older DERIVE_VERSION waited for the upgrade derive (ensureAchievements). */
+  /** Computed by a read while workouts of an older DERIVE_VERSION waited for the upgrade derive: never current. */
   provisional?: boolean;
 }
 
@@ -251,16 +251,12 @@ export function recomputeAchievements(
  * Recompute when the cache is missing or stale (older rules or derivation, never derived, other week start). Trophies
  * that only appear because of that are not news: nothing is flagged new. While workouts of an older DERIVE_VERSION
  * wait for the upgrade derive, the result is provisional: computed from values about to change, it is computed again
- * on every read (every view then agrees with the trophy page, which evaluates the current values) until the trophy
- * step of a derive ran, and that step takes nothing in it as the baseline for news.
+ * on every read (every view then agrees with the trophy page, which evaluates the current values), and the next
+ * trophy step of a derive takes nothing in it as the baseline for news.
  */
 export function ensureAchievements(db: Db, athleteId: number): void {
-  const meta = readMeta(db, athleteId);
-  if (isCurrent(meta, weekStartOfAthlete(db, athleteId))) return;
-  recomputeAchievements(db, athleteId, nowSec(), {
-    initial: true,
-    provisional: !!meta?.provisional || upgrading(db, athleteId),
-  });
+  if (isCurrent(readMeta(db, athleteId), weekStartOfAthlete(db, athleteId))) return;
+  recomputeAchievements(db, athleteId, nowSec(), { initial: true, provisional: upgrading(db, athleteId) });
 }
 
 /** "Delete all data" empties consistency_achievements (Feature.onReset): the state of the cache goes with it. */
