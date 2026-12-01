@@ -118,6 +118,14 @@ describe('the runs-and-lifts card', () => {
     expect(tDe('activities.snow.run', { n: 3 })).toBe('Abfahrt 3');
   });
 
+  it('says lift rides count toward neither the elevation gain, the moving time nor the distance', () => {
+    expect(tEn('activities.snow.hint')).toBe('Lift rides count as neither climbing, moving time nor distance.');
+    // German elevation gain is "Höhenmeter"; an "Anstieg" is one climb of the climbs card
+    expect(tDe('activities.snow.hint')).toBe(
+      'Liftfahrten zählen weder zu den Höhenmetern noch zur Bewegungszeit noch zur Distanz.',
+    );
+  });
+
   it('has every text in English and German with the same placeholders', () => {
     const leaves = (m: Messages, path = ''): [string, string][] =>
       Object.entries(m).flatMap(([k, v]) => (typeof v === 'string' ? [[`${path}${k}`, v] as [string, string]] : leaves(v, `${path}${k}.`)));

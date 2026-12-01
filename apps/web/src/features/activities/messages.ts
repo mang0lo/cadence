@@ -868,7 +868,7 @@ export const messages: Dictionary = {
     snow: {
       title: 'Abfahrten & Lifte',
       subtitle: { one: '{count} Abfahrt · {descent} bergab', other: '{count} Abfahrten · {descent} bergab' },
-      hint: 'Liftfahrten zählen weder als Anstieg noch als Bewegungszeit oder Distanz.',
+      hint: 'Liftfahrten zählen weder zu den Höhenmetern noch zur Bewegungszeit noch zur Distanz.',
       runs: 'Abfahrten',
       lifts: 'Liftfahrten',
       liftAscent: 'Mit dem Lift hinauf',
