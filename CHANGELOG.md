@@ -22,8 +22,8 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   records' highlights) and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run);
   climbs only show where it went up on foot, as on a ski tour. Its distance, moving time and speed are the runs', and a
   segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Where a ski day's
-  track has no elevation (or there is no track), no ride can be found: its distance and moving time include the rides,
-  it counts no climbing (the recorded ascent includes the rides) and it has no *Runs & lifts* card. Cross-country
+  track has no elevation (or there is no track), its lift rides cannot be found: they stay in its distance and moving
+  time, it counts no climbing (the recorded ascent includes them) and it has no *Runs & lifts* card. Cross-country
   skiing is unchanged. After the update Cadence recomputes every activity once in the background.
 - **Activity page**: the climbing of a selected section is counted like the elevation gain Cadence computes from the
   track (smoothed), so altimeter noise is no climbing. Where the watch recorded the ascent, the activity's own
