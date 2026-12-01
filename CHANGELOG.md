@@ -11,7 +11,8 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   reviews) to see everything that counts for it, from the same rules as the trophy itself: the activities with their
   start time, distance or climbing and the running total, the activities or triathlon days that reach a distance (or
   your best attempt so far), the days or weeks of a streak, the weekends, perfect weeks and ring days and the completed
-  challenges. The activity that earned the trophy is highlighted; hidden activities and duplicates never count.
+  challenges. What earned the trophy is highlighted, and *Show where you earned it* jumps to it; hidden activities and
+  duplicates never count.
 
 ### Fixed
 
