@@ -115,17 +115,22 @@ by `import/parser.ts` (top-level `<Record>` has a fast path without building a t
 | `sourceName` / `sourceVersion` / `device`                                                                                          | `source_name` / `source_version` / `device` ("Apple Watch (Watch6,2)")                    |
 | `HKTimeZone`                                                                                                                       | `timezone`; if it is a valid IANA zone, `tz_min` = that zone's offset at the start (Intl) |
 | `HKIndoorWorkout`                                                                                                                  | `indoor`                                                                                  |
-| `HKElevationAscended` ("4500 cm") / `HKElevationDescended`                                                                         | `elevation_gain_m` / `elevation_loss_m` (preferred over GPS)                              |
+| `HKElevationAscended` ("4500 cm") / `HKElevationDescended`                                                                         | `elevation_gain_m` / `elevation_loss_m` (preferred over GPS; lift-served sports: below)   |
 | `HKWeatherTemperature` ("50 degF")                                                                                                 | `temperature_c`                                                                           |
 | `HKWeatherHumidity` ("8000 %" = 80 %)                                                                                              | `humidity_pct`                                                                            |
 | `HKLapLength` ("25 m")                                                                                                             | `lap_length_m`                                                                            |
 | all metadata (`HKAverageMETs`, `HKSwimmingLocationType` 1 pool / 2 open water, …)                                                  | `meta` JSON                                                                               |
-| WorkoutStatistics distance of the sport (multisport: sum of all legs)                                                              | `distance_m`                                                                              |
+| WorkoutStatistics distance of the sport (multisport: sum of all legs)                                                              | `distance_m` (lift-served sports: below)                                                  |
 | `ActiveEnergyBurned` sum                                                                                                           | `energy_kcal`                                                                             |
 | `HeartRate` average / minimum / maximum                                                                                            | `avg_hr` / `min_hr` / `max_hr`                                                            |
 | `StepCount` / `SwimmingStrokeCount` sums                                                                                           | `step_count` / `swim_strokes`                                                             |
 | `RunningPower` / `CyclingPower`, `CyclingCadence`                                                                                  | `avg_power` / `max_power`, `avg_cadence`                                                  |
 | legacy attributes `totalDistance(Unit)`, `totalEnergyBurned(Unit)`, `totalSwimmingStrokeCount`, `totalFlightsClimbed` (pre iOS 16) | synthetic entries in `stats` when no statistic covers them                                |
+
+**Lift-served sports** (alpine skiing, snowboarding; *Ski lifts* in ARCHITECTURE.md): `HKElevationAscended` counts the
+lift rides and is not used. With an elevation in the track, `elevation_gain_m`, `elevation_loss_m` and `distance_m` come
+from the track without the lift rides found in it (the distance is not scaled to Apple's); without one,
+`elevation_gain_m` is NULL.
 
 `ext_key` = `activityType|start|end|sourceName` identifies a workout across imports. `name` stays `''` – the UI shows the
 localized default name (`workoutTitle` in shared); a user rename sets `name_locked`.
