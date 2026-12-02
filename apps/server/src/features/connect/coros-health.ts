@@ -1,6 +1,7 @@
 import { all, get, prepare, run, tx, type Db } from '../../db/db';
 import { recomputeDailyMetrics, refreshTypeStats } from '../../derive/daily';
 import type { Aggregation } from '../../import/hk';
+import { ChangeScope, notePending } from '../../import/scope';
 import { fnv1a } from '../../lib/hash';
 import { dayString, parseDay } from '../../lib/time';
 import { getSettings } from '../../core/settings';
@@ -551,7 +552,8 @@ function settleRingDay(
  * (Settings → My watch), and follows it while the day's values change. Returns the number of days stored and the
  * first of them whose rings changed for the stored trophies (trophyRings: a ring closed or opened, the Move ring
  * doubled, or the athlete's first rings at all; null: none did): the trophies a derive stored are out of date from
- * there on. New values of a day that close no ring (today's calories growing) leave them as they are.
+ * there on, which is noted in the pending changes as well. New values of a day that close no ring (today's calories
+ * growing) leave them as they are.
  */
 export function storeCorosRings(
   db: Db,
@@ -636,6 +638,12 @@ export function storeCorosRings(
         replaced ? JSON.stringify(replaced) : null,
       );
     });
+    // pending with the rings (scope.ts): when the sync cannot queue its derive (the app quit), the next start does
+    if (changedFrom) {
+      const scope = new ChangeScope();
+      scope.noteSinceDay(changedFrom);
+      notePending(db, athleteId, scope);
+    }
   });
   return { days: rows.length, changedFrom };
 }

@@ -16,6 +16,8 @@ import { openDb, run, type Db } from '../src/db/db';
 import { DERIVE_VERSION } from '../src/derive/context';
 import { storeCorosRings } from '../src/features/connect/coros-health';
 import { readAchievements, recomputeAchievements } from '../src/features/consistency/trophies';
+import { JobManager } from '../src/import/jobs';
+import { claimScope, pendingScope, releaseClaim } from '../src/import/scope';
 import type { MobileDay } from '../src/features/connect/coros-mobile';
 import { CorosSync } from '../src/features/connect/coros-sync';
 
@@ -98,6 +100,21 @@ describe('COROS rings: from which day the stored trophies are out of date', () =
       days: 2,
       changedFrom: null,
     });
+  });
+
+  it('notes that day in the pending changes, together with the rings', () => {
+    updateSettings(db, 1, { watch: 'coros' });
+    const pending = () => (pendingScope(db, 1).empty ? null : pendingScope(db, 1).sinceDay('none'));
+    storeCorosRings(db, 1, [cal('2026-06-01', 450, 15), cal('2026-06-02', 300, 10)]);
+    expect(pending()).toBe('2026-06-01');
+    // a derive took it
+    claimScope(db, 1);
+    releaseClaim(db, 1);
+    // new values that close no ring: nothing to note
+    storeCorosRings(db, 1, [cal('2026-06-01', 450, 15), cal('2026-06-02', 500, 20)]);
+    expect(pending()).toBeNull();
+    storeCorosRings(db, 1, [cal('2026-06-01', 450, 15), cal('2026-06-02', 650, 20)]);
+    expect(pending()).toBe('2026-06-02');
   });
 
   it("reports the day whose closed Stand ring goes when COROS' rings are shown (COROS has none)", () => {
@@ -284,5 +301,32 @@ describe('COROS sync → Trophies page', () => {
     // the same rings once more: nothing to rebuild
     await syncAndWait(sync);
     expect(await getJson<ImportJob[]>('/api/import/jobs')).toHaveLength(2);
+  });
+
+  it('makes up for the rebuild at the next start when the app quit before the sync queued it', async () => {
+    const sync = new CorosSync({
+      db,
+      jobs: app.jobs,
+      dataDir: path.join(dir, 'data'),
+      client: { fetch: fakeFetch, sleep: async () => {}, minIntervalMs: 0 },
+    });
+    await sync.connect(1, 'me@example.com', 'secret', 'eu');
+    for (let i = 8; i >= 3; i--) closed.add(addDays(today, -i));
+    await syncAndWait(sync);
+    // the next sync stored the seventh closed Move day, then the app quit before it queued the rebuild
+    const day = addDays(today, -2);
+    const ring = { calorie: 700_000, calorieStandardRate: 100, motionTime: 2400, motionTimeStandardRate: 100 };
+    storeCorosRings(db, 1, [{ happenDay: ymd(day), calendarData: ring }]);
+    expect(await stored('move_streak.7')).toMatchObject({ earned: false, progress: 6 });
+    // the next start derives what is pending
+    const restart = new JobManager(
+      db,
+      { dbPath: path.join(dir, 'cadence.db'), uploadsDir: path.join(dir, 'data', 'uploads') },
+      'inline',
+    );
+    restart.start();
+    for (let i = 0; i < 1000 && restart.busy(1); i++) await new Promise((r) => setTimeout(r, 10));
+    await restart.close();
+    expect(await stored('move_streak.7')).toEqual({ earned: true, day, progress: 7, isNew: true });
   });
 });
