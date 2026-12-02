@@ -151,9 +151,9 @@ describe('COROS rings: from which day the stored trophies are out of date', () =
       return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
     };
     const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
-    // around the goals of 600 kcal and 30 min: open, closed, doubled
-    const kcal = [0, 120, 300, 590, 600, 610, 900, 1190, 1200, 1210, 1500];
-    const min = [0, 5, 10, 29, 30, 31, 45, 59, 60, 61, 90];
+    // around 1, 1.5, 2 and 3 times the goals of 600 kcal and 30 min (rules on other shares would show up)
+    const kcal = [0, 120, 300, 590, 600, 610, 900, 1190, 1200, 1210, 1500, 1790, 1800, 1810];
+    const min = [0, 5, 10, 29, 30, 31, 45, 59, 60, 61, 75, 89, 90, 91];
     const days = Array.from({ length: 10 }, (_, i) => addDays('2026-06-01', i));
     updateSettings(db, 1, { watch: 'coros' });
     let before = trophies();
