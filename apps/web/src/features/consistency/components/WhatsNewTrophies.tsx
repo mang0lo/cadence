@@ -11,10 +11,10 @@ import { achievementDesc, achievementTitle, TrophyLink } from './TrophyParts';
  * Trophies earned by the new activities (import summary), as far as they still count: a trophy taken away since (the
  * recompute after an update, a hidden activity) is left out, and the others link to a page that shows them earned.
  */
-export default function WhatsNewTrophies({ items }: WhatsNewProps) {
+export default function WhatsNewTrophies({ items, endSeenAt }: WhatsNewProps) {
   const { t, lang } = useI18n();
   const fmt = useFormat();
-  const trophies = useWhatsNewTrophies(items);
+  const trophies = useWhatsNewTrophies(items, endSeenAt);
   if (!trophies.length) return null;
   return (
     <section>

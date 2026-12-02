@@ -57,12 +57,13 @@ export function whatsNewTrophies(items: readonly ImportHighlight[], current?: re
 
 /**
  * whatsNewTrophies with the athlete's current trophies, loaded only for highlights with a trophy (`null`: none). The
- * What's new card and the sidebar note both use it, so they show and count the same trophies. While the trophies load
- * again (the end of the import reloads every query) or failed to, the cached ones can be from before the import, so
- * the import's own are shown.
+ * What's new card and the sidebar note both use it, so they show and count the same trophies. Trophies cached before
+ * this tab saw the import end (`endSeenAt`, see WhatsNewProps) can lack the ones it earned: until they have loaded
+ * again (the end of the import reloads every query), or when that failed, the import's own are shown. Trophies loaded
+ * after it stay while they load again (a later job, a minute later) or when that fails.
  */
-export function useWhatsNewTrophies(items: readonly ImportHighlight[] | null): Achievement[] {
+export function useWhatsNewTrophies(items: readonly ImportHighlight[] | null, endSeenAt = 0): Achievement[] {
   const q = useTrophies(!!items?.some((h) => h.kind === 'trophy'));
-  const current = q.isFetching || q.isError ? undefined : q.data?.achievements;
+  const current = q.data && q.dataUpdatedAt > endSeenAt ? q.data.achievements : undefined;
   return useMemo(() => whatsNewTrophies(items ?? [], current), [items, current]);
 }

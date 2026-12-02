@@ -4,7 +4,7 @@ import { ArrowUpDown, ChevronDown, ChevronUp, GripVertical, Menu, Moon, Sparkles
 import { useWhatsNewTrophies } from '@/features/consistency/whatsNew';
 import { featureModules } from '@/features/registry';
 import type { NavGroup, NavItem } from '@/features/types';
-import { useImportJobs } from '@/features/platform/useImportJobs';
+import { jobEndSeenAt, useImportJobs } from '@/features/platform/useImportJobs';
 import { jobPhaseLabel, jobStepLabel } from '@/features/platform/importJobs';
 import {
   latestSummaryJob,
@@ -114,7 +114,7 @@ function WhatsNewNote() {
     !!job.finishedAt &&
     Date.now() / 1000 - job.finishedAt <= 3 * 86_400;
   // the trophies the What's new card shows: those still earned now (loaded only while the note shows)
-  const trophies = useWhatsNewTrophies(shown ? job.stats.summary.highlights : null);
+  const trophies = useWhatsNewTrophies(shown ? job.stats.summary.highlights : null, shown ? jobEndSeenAt(job.id) : 0);
   if (!shown) return null;
   const s = job.stats.summary;
   const c = summaryCounts(s, trophies);

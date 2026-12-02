@@ -18,6 +18,16 @@ const io: JobsIo = {
   get: (id) => api.get<ImportJob>(`/import/jobs/${encodeURIComponent(id)}`),
 };
 let lastFullList = 0;
+/** When this tab saw each job end (Date.now()); a job that ended before the app loaded is not in it. */
+const endSeen = new Map<string, number>();
+
+/**
+ * When this tab saw a job end (`Date.now()`), 0 when it ended before the app loaded. Data cached before that moment
+ * can be from before the job's changes (What's new compares the import's trophies with the current ones).
+ */
+export function jobEndSeenAt(id: string): number {
+  return endSeen.get(id) ?? 0;
+}
 
 /**
  * Runs once per fetch, however many components show the jobs: when a job finished since the last fetch, every other
@@ -29,7 +39,10 @@ async function fetchJobs({ client, queryKey }: QueryFunctionContext): Promise<Im
   const full = wantsFullList(prev, !!query?.state.isInvalidated, Date.now() - lastFullList, FULL_LIST_MS);
   const res = await loadJobs(prev, io, full);
   if (res.full) lastFullList = Date.now();
-  if (finishedSince(prev, res.jobs).length) {
+  const ended = finishedSince(prev, res.jobs);
+  if (ended.length) {
+    const now = Date.now();
+    for (const j of ended) endSeen.set(j.id, now);
     void client.invalidateQueries({ predicate: (q) => q.queryKey[1] !== 'import-jobs' });
   }
   return res.jobs;

@@ -8,6 +8,7 @@ import { useI18n } from '@/lib/i18n';
 import { placeName } from '@/lib/places';
 import { SportIcon, sportColorVar, sportLabel } from '@/lib/sports';
 import { featureModules } from '../registry';
+import { jobEndSeenAt } from './useImportJobs';
 import { markSummarySeen, summarySections } from './whatsNewState';
 
 /** "What's new" after an import: new activities by sport, the newest ones, and every feature's highlights. */
@@ -28,7 +29,7 @@ export function WhatsNewCard({ job }: { job: ImportJob & { stats: { summary: Imp
   const sections = summarySections(s.highlights, featureModules);
   const featureSections = sections.map(({ name, Component, items }) => (
     <Suspense key={name} fallback={null}>
-      <Component items={items} />
+      <Component items={items} endSeenAt={jobEndSeenAt(job.id)} />
     </Suspense>
   ));
 

@@ -86,7 +86,8 @@ describe("trophies of an import's What's new", () => {
 });
 
 describe("What's new card", () => {
-  const render = (client: QueryClient) =>
+  /** `endSeenAt`: when the tab saw the import end (WhatsNewProps); 0, as for an import that ended before the app loaded. */
+  const render = (client: QueryClient, endSeenAt = 0) =>
     renderToStaticMarkup(
       h(
         QueryClientProvider,
@@ -97,7 +98,7 @@ describe("What's new card", () => {
           h(I18nProvider, {
             lang: 'en',
             namespaces: { common: commonMessages, consistency: consistencyMessages },
-            children: h(MemoryRouter, null, h(WhatsNewTrophies, { items })),
+            children: h(MemoryRouter, null, h(WhatsNewTrophies, { items, endSeenAt })),
           }),
         ),
       ),
@@ -118,30 +119,48 @@ describe("What's new card", () => {
     expect(links(html)).toEqual([climbed.key, alpine.key]);
   });
 
+  // when the tab saw the import end; the trophies were cached a second before it or after it
+  const endSeenAt = 1_764_500_000_000;
+  // loaded while the import ran (or before it): the trophies it earned were not earned yet
+  const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
+
   it('shows the trophies of the import while the current ones load again after it, not the ones from before it', () => {
     const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
-    // loaded while the import ran (or before it): the trophies it earned were not earned yet
-    const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
     const loaded = { achievements: before } as TrophiesResponse;
-    client.setQueryData(['consistency', 'trophies', { today: todayKey() }], loaded);
+    client.setQueryData(['consistency', 'trophies', { today: todayKey() }], loaded, { updatedAt: endSeenAt - 1_000 });
     // the end of the import reloads every query (useImportJobs)
     void client.invalidateQueries();
-    const html = render(client);
+    const html = render(client, endSeenAt);
     expect(links(html)).toEqual([climbed.key, alpine.key]);
     expect(html).toContain('2 new trophies');
   });
 
-  it('shows the trophies of the import when the current ones could not be loaded again', async () => {
+  it('keeps the trophies loaded after the import while they load again (a later job, a minute later)', () => {
+    const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
+    const loaded = { achievements: current } as TrophiesResponse;
+    client.setQueryData(['consistency', 'trophies', { today: todayKey() }], loaded, { updatedAt: endSeenAt + 1_000 });
+    void client.invalidateQueries();
+    const html = render(client, endSeenAt);
+    expect(links(html)).toEqual([alpine.key]);
+    expect(html).toContain('1 new trophy');
+  });
+
+  it('shows the trophies of the import when the current ones could not be loaded again, else the ones loaded after it', async () => {
     const refused = () => new Response('{}', { status: 409, headers: { 'content-type': 'application/json' } });
     vi.stubGlobal('fetch', async () => refused());
     try {
-      const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
-      const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
       const params = { today: todayKey() };
       const query = apiQuery<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', params);
-      client.setQueryData(query.queryKey, { achievements: before } as TrophiesResponse);
-      await expect(client.fetchQuery({ ...query, staleTime: 0 })).rejects.toThrow();
-      expect(links(render(client))).toEqual([climbed.key, alpine.key]);
+      const cases: [string, Achievement[], number, string[]][] = [
+        ['from before the import', before, endSeenAt - 1_000, [climbed.key, alpine.key]],
+        ['from after the import', current, endSeenAt + 1_000, [alpine.key]],
+      ];
+      for (const [cached, achievements, updatedAt, shown] of cases) {
+        const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
+        client.setQueryData(query.queryKey, { achievements } as TrophiesResponse, { updatedAt });
+        await expect(client.fetchQuery({ ...query, staleTime: 0 })).rejects.toThrow();
+        expect(links(render(client, endSeenAt)), cached).toEqual(shown);
+      }
     } finally {
       vi.unstubAllGlobals();
     }

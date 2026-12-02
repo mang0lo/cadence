@@ -1,17 +1,18 @@
 /**
  * The query of the trophy page (trophyQuery in apps/web/src/features/consistency/api.ts) with the app's QueryClient
  * defaults, real staleness (Date.now moves on) and a stubbed server; no DOM. Coming back to a trophy shows the pages
- * already loaded without loading every one of them again (each page replays the whole history on the server), and
- * every change of the data still loads them again: the end of a job (useImportJobs), a new name, sport or hidden flag
- * of an activity (patchOutdates), a settings change the server computes with (isStaleAfter), login and "Delete all
- * data" (every query).
+ * already loaded without loading every one of them again (each page replays the whole history on the server), unless a
+ * job runs (each batch it commits can change the list), and every change of the data still loads them again: the end of
+ * a job (useImportJobs), a new name, sport or hidden flag of an activity (patchOutdates), a settings change the server
+ * computes with (isStaleAfter), login and "Delete all data" (every query).
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InfiniteQueryObserver, QueryClient, QueryObserver, type QueryObserverOptions } from '@tanstack/react-query';
 import type { ImportJob, ImportStatus, TrophyDetail } from '@cadence/shared';
 
-// useImportJobs is a hook: its query options are taken from useQuery to run them in a plain observer
-const hooked = vi.hoisted(() => ({ options: undefined as unknown }));
+// useImportJobs and useTrophy are hooks: their query options are taken from useQuery and useInfiniteQuery to run them
+// in a plain observer, with the test's client as the one of the app (useQueryClient)
+const hooked = vi.hoisted(() => ({ options: undefined as unknown, infinite: undefined as unknown, client: undefined as unknown }));
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-query')>();
   return {
@@ -20,12 +21,17 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
       hooked.options = options;
       return { data: undefined, error: null };
     },
+    useInfiniteQuery: (options: unknown) => {
+      hooked.infinite = options;
+      return {};
+    },
+    useQueryClient: () => hooked.client,
   };
 });
 
 import { patchOutdates } from '@/features/activities/lib/invalidation';
-import { trophyQuery } from '@/features/consistency/api';
-import { useImportJobs } from '@/features/platform/useImportJobs';
+import { trophyQuery, useTrophy } from '@/features/consistency/api';
+import { jobEndSeenAt, useImportJobs } from '@/features/platform/useImportJobs';
 import { queryClient as appClient } from '@/lib/api';
 import { isStaleAfter } from '@/lib/settings';
 
@@ -175,6 +181,31 @@ describe('coming back to a trophy page', () => {
     }
   });
 
+  it('loads every page shown again while a job is queued or runs (each batch can change the list), not after it', async () => {
+    const client = newClient();
+    hooked.client = client;
+    await openAndExpand(client, 3);
+    later = 1_000;
+    /** Opens the trophy as the page does (useTrophy) while the app shell's job list is `jobs`: the pages it loads. */
+    const reopen = async (jobs: ImportJob[]) => {
+      client.setQueryData(['core', 'import-jobs'], jobs);
+      useTrophy(KEY);
+      const o = new InfiniteQueryObserver(client, hooked.infinite as ReturnType<typeof trophyQuery>);
+      const leave = o.subscribe(() => undefined);
+      await new Promise((res) => setTimeout(res, 0));
+      await settled(o);
+      leave();
+      const loaded = server.requests;
+      server.requests = [];
+      return loaded;
+    };
+    expect(await reopen([job('running')])).toEqual([0, 50, 100]);
+    expect(await reopen([job('queued')])).toEqual([0, 50, 100]);
+    // the job is over: the pages stay (its end loads them again while the page is open, see below)
+    expect(await reopen([job('done')])).toEqual([]);
+    expect(await reopen([])).toEqual([]);
+  });
+
   it('loads every page shown again when a job ends (import, sync, rebuild), while the page is open', async () => {
     const client = newClient();
     server.jobs = [job('running')];
@@ -189,6 +220,8 @@ describe('coming back to a trophy page', () => {
     server.requests = [];
 
     // the job list is polled: the job is over
+    expect(jobEndSeenAt('job-1')).toBe(0);
+    const polled = Date.now();
     server.jobs = [job('done')];
     await jobs.refetch();
     await new Promise((res) => setTimeout(res, 0));
@@ -196,5 +229,7 @@ describe('coming back to a trophy page', () => {
     leave();
     stopJobs();
     expect(server.requests).toEqual([0, 50, 100, 150]);
+    // and the tab noted when it saw the job end (What's new trusts only the trophies loaded after it)
+    expect(jobEndSeenAt('job-1')).toBeGreaterThanOrEqual(polled);
   });
 });
