@@ -481,7 +481,7 @@ describe('the trophy page from the database', () => {
         for (let offset = 0; ; offset += limit) {
           const page = trophyDetail(db, 1, d.key, { limit, offset })!;
           first ??= page;
-          expect(page, d.key).toMatchObject({ limit, offset, total: first.total, earningIndex: first.earningIndex, achievement: first.achievement });
+          expect(page, d.key).toMatchObject({ limit, offset, total: first.total, earningIndex: first.earningIndex, fingerprint: first.fingerprint, achievement: first.achievement });
           items.push(...page.items);
           if (offset + limit >= page.total) break;
         }

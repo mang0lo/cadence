@@ -62,6 +62,7 @@ function page(offset: number): TrophyDetail {
     basis: 'earned_run',
     run: { start: '2016-11-28', end: '2026-11-29', length: TOTAL },
     earningIndex: 3,
+    fingerprint: 'weekly-run',
     items: Array.from({ length: 50 }, (_, i) => ({
       day: '2016-11-28',
       endDay: '2016-12-04',

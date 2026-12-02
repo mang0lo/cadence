@@ -6,6 +6,7 @@
  * computed on the fly. The cache's state (AchievementsMeta) lives in the setting consistency.achievementsMeta, which a
  * data reset removes together with the rows (Feature.onReset).
  */
+import { createHash } from 'node:crypto';
 import {
   ACHIEVEMENT_TIERS,
   type Achievement,
@@ -28,8 +29,10 @@ import {
   buildCatalog,
   detailOf,
   evaluateAchievements,
+  type ContributionEntry,
   type EntryWorkout,
   type EvalInput,
+  type EvalResult,
   type EvalWorkout,
 } from './achievements';
 import { CHALLENGES, computeChallenges, type ChallengeWorkout } from './challenges';
@@ -353,6 +356,18 @@ export function trophiesResponse(db: Db, athleteId: number, today?: string): Tro
 }
 
 /**
+ * The list of a trophy as computed now (TrophyDetail.fingerprint): its result and every entry (days, values, running
+ * totals, the earning one, the activities and the challenge). The names and figures of the activities shown are left
+ * out: they change the list's rows, not which entries it has, and their change reloads the list anyway.
+ */
+function listFingerprint(r: EvalResult, entries: ContributionEntry[]): string {
+  const h = createHash('sha1').update(JSON.stringify([r.progress, r.earnedDay, r.workoutId]));
+  for (const e of entries)
+    h.update(JSON.stringify([e.day, e.endDay, e.value, e.total, e.earning, e.challenge, e.workouts.map((w) => [w.id, w.leg])]));
+  return h.digest('base64url').slice(0, 16);
+}
+
+/**
  * A trophy and what counts for it (GET /api/consistency/trophies/:key), `limit` entries from `offset`. The trophy is
  * evaluated together with its list from the same history and rules (so the two always agree, also right after an
  * activity was hidden and before the next derive ran); `isNew` comes from the stored trophies. null: no such trophy.
@@ -396,6 +411,7 @@ export function trophyDetail(db: Db, athleteId: number, key: string, page: { lim
     basis: c.basis,
     run: c.run && { start: c.run.start, end: c.run.end, length: c.run.length },
     earningIndex: earningIndex < 0 ? null : earningIndex,
+    fingerprint: listFingerprint(r, c.entries),
     items: c.entries.slice(page.offset, page.offset + page.limit).map((e) => ({
       day: e.day,
       endDay: e.endDay,

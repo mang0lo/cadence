@@ -452,12 +452,13 @@ export function trophyMoreCount(last: Pick<TrophyDetail, 'offset' | 'items' | 't
 }
 
 /**
- * Whether the loaded pages of a trophy's list belong to the same list. Each page is computed from the history at the
- * time it was loaded, so an import, a hidden activity or the recompute after an update between two "Show more" can
- * shift the list under the offsets (an entry twice or never); then the pages are loaded again.
+ * Whether the loaded pages of a trophy's list belong to the same list (TrophyDetail.fingerprint). Each page is computed
+ * from the history at the time it was loaded, so an import, a hidden activity or the recompute after an update between
+ * two "Show more" can shift the list under the offsets (an entry twice or never) or change its values; then the pages
+ * are loaded again.
  */
-export function trophyPagesAgree(pages: Pick<TrophyDetail, 'total' | 'earningIndex'>[]): boolean {
-  return pages.every((p) => p.total === pages[0]!.total && p.earningIndex === pages[0]!.earningIndex);
+export function trophyPagesAgree(pages: Pick<TrophyDetail, 'fingerprint'>[]): boolean {
+  return pages.every((p) => p.fingerprint === pages[0]!.fingerprint);
 }
 
 /**
@@ -466,7 +467,7 @@ export function trophyPagesAgree(pages: Pick<TrophyDetail, 'total' | 'earningInd
  * of them (a batch of a running job) the later ones belong to another list and are dropped; "Show more" loads them
  * again and checks them.
  */
-export function agreeingTrophyPages<P extends Pick<TrophyDetail, 'total' | 'earningIndex'>, Q>(data: {
+export function agreeingTrophyPages<P extends Pick<TrophyDetail, 'fingerprint'>, Q>(data: {
   pages: P[];
   pageParams: Q[];
 }): { pages: P[]; pageParams: Q[] } {

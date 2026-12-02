@@ -538,6 +538,11 @@ export interface TrophyDetail extends Page<TrophyEntry> {
   run: { start: string; end: string; length: number } | null;
   /** Position of the entry that earned the trophy in the whole list (null: not earned). */
   earningIndex: number | null;
+  /**
+   * The list as computed (a hash of the trophy's result and every entry, not of the activities' names and figures):
+   * every page of one list carries the same, so pages loaded before and after a change of the history differ.
+   */
+  fingerprint: string;
   /** Computed while the trophies are provisional (TrophiesResponse.provisional). Absent otherwise. */
   provisional?: boolean;
 }

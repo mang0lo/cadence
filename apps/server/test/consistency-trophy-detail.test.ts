@@ -133,6 +133,29 @@ describe('what counts for a trophy', () => {
       expect((await app.inject({ url: `/api/consistency/trophies/activities.1${q}` })).statusCode, q).toBe(400);
   });
 
+  it('marks every page of one list alike, and a list changed by the history apart', async () => {
+    const pages = await Promise.all(['?limit=3', '?limit=3&offset=3', '?limit=3&offset=6'].map((q) => detail('activities.1', q)));
+    expect(new Set(pages.map((p) => p.fingerprint)).size).toBe(1);
+    const before = pages[0]!.fingerprint;
+    const distance = (await detail('sport_distance.run.100000')).fingerprint;
+    try {
+      // another name changes the rows, not the list
+      run(db, "UPDATE workouts SET name = 'Renamed' WHERE id = ?", [ids.lastWinter]);
+      expect((await detail('activities.1', '?limit=3')).fingerprint).toBe(before);
+      // a hidden activity, or the same activities with another distance (the recompute after an update)
+      run(db, 'UPDATE workouts SET hidden = 1 WHERE id = ?', [ids.lastWinter]);
+      expect((await detail('activities.1', '?limit=3')).fingerprint).not.toBe(before);
+      run(db, 'UPDATE workouts SET hidden = 0 WHERE id = ?', [ids.lastWinter]);
+      expect((await detail('activities.1', '?limit=3')).fingerprint).toBe(before);
+      run(db, 'UPDATE workouts SET distance_m = 6100 WHERE id = ?', [ids.lastWinter]);
+      expect((await detail('sport_distance.run.100000')).fingerprint).not.toBe(distance);
+    } finally {
+      // the other tests' history (the stored trophies were computed from it)
+      run(db, "UPDATE workouts SET name = '', hidden = 0, distance_m = 6000 WHERE id = ?", [ids.lastWinter]);
+    }
+    expect((await detail('sport_distance.run.100000')).fingerprint).toBe(distance);
+  });
+
   it('answers 404 for a trophy the athlete does not have', async () => {
     for (const key of ['nope', 'early_bird.2', 'sport_distance.row.100000', 'move_streak.7']) {
       const res = await app.inject({ url: `/api/consistency/trophies/${key}` });

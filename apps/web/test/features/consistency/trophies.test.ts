@@ -74,30 +74,29 @@ describe('trophy page address and paging', () => {
   });
 
   it('notices pages of different lists (the history changed between two of them)', () => {
+    const page = (fingerprint: string) => ({ fingerprint });
     expect(trophyPagesAgree([])).toBe(true);
-    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }])).toBe(true);
-    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 120, earningIndex: 9 }])).toBe(true);
-    // an activity hidden or imported between two "Show more"
-    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 119, earningIndex: 9 }])).toBe(false);
-    // the same number of entries, but another one earned the trophy
-    expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 120, earningIndex: 10 }])).toBe(false);
-    expect(trophyPagesAgree([{ total: 3, earningIndex: null }, { total: 3, earningIndex: 0 }])).toBe(false);
+    expect(trophyPagesAgree([page('a')])).toBe(true);
+    expect(trophyPagesAgree([page('a'), page('a'), page('a')])).toBe(true);
+    // an activity hidden or imported between two "Show more", or the same entries with other values (the recompute)
+    expect(trophyPagesAgree([page('a'), page('b')])).toBe(false);
+    expect(trophyPagesAgree([page('a'), page('a'), page('b')])).toBe(false);
   });
 
   it('keeps the pages of the first list after a reload that loaded later pages from another one', () => {
-    const page = (total: number, earningIndex: number | null = 9) => ({ total, earningIndex });
-    const agree = { pages: [page(120), page(120), page(120)], pageParams: [0, 50, 100] };
+    const page = (fingerprint: string) => ({ fingerprint });
+    const agree = { pages: [page('a'), page('a'), page('a')], pageParams: [0, 50, 100] };
     expect(agreeingTrophyPages(agree)).toBe(agree);
     const none = { pages: [], pageParams: [] };
     expect(agreeingTrophyPages(none)).toBe(none);
     // a batch committed after the second page: the third one belongs to the new list
-    expect(agreeingTrophyPages({ pages: [page(120), page(120), page(121)], pageParams: [0, 50, 100] })).toEqual({
-      pages: [page(120), page(120)],
+    expect(agreeingTrophyPages({ pages: [page('a'), page('a'), page('b')], pageParams: [0, 50, 100] })).toEqual({
+      pages: [page('a'), page('a')],
       pageParams: [0, 50],
     });
     // right after the first page: only it is kept, also when a later page happens to agree with it again
-    expect(agreeingTrophyPages({ pages: [page(120), page(119, 8), page(120)], pageParams: [0, 50, 100] })).toEqual({
-      pages: [page(120)],
+    expect(agreeingTrophyPages({ pages: [page('a'), page('b'), page('a')], pageParams: [0, 50, 100] })).toEqual({
+      pages: [page('a')],
       pageParams: [0],
     });
   });

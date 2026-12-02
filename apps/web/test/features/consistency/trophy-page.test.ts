@@ -72,6 +72,7 @@ function page(offset: number, limit: number): TrophyDetail {
     basis: 'counted',
     run: null,
     earningIndex: server.earningIndex,
+    fingerprint: JSON.stringify([server.list, server.earningIndex]),
     items: server.list.slice(offset, offset + limit).map((id, i) => ({
       day: '2025-01-01',
       endDay: '2025-01-01',
