@@ -681,7 +681,8 @@ export interface RangeStats {
 /**
  * Elevation gain of a lap: the definition of the activity's gain (derive/workouts.ts: elevationGainLoss(ele, 2, 5,
  * breaks, lifts)) – elevation smoothed within each piece of the track between breaks and lift rides, hysteresis of 2 m
- * – so the laps of an activity add up to its gain and barometer noise is no climbing.
+ * – so the laps of an activity add up to its gain from the track (a recorded ascent, which the activity shows where
+ * there is one, can differ) and barometer noise is no climbing.
  */
 const LAP_GAIN_THRESHOLD_M = 2;
 const LAP_GAIN_HALF_WINDOW = 5;

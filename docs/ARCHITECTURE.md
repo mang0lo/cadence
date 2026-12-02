@@ -197,14 +197,17 @@ Version constants make stored results stale when their computation changes; bump
    (`?limit=1`) and loads the list only when that one changed.
 
 **Ski lifts**: for lift-served sports (`SportInfo.lifts`: alpine skiing, snowboarding) `core.workouts` finds the lift
-rides in the track (`detectLifts` in `packages/shared/src/track.ts`: ≥ 0.4 m/s up for ≥ 60 s and ≥ 40 m on the elevation
-smoothed over ±10 s, stops on the lift kept, never across a break) and stores them as `WorkoutStreams.lifts`. On a ride
+rides in the track (`detectLifts` in `packages/shared/src/track.ts`: ≥ 0.4 m/s up (stops left out) for ≥ 60 s and
+≥ 40 m on the elevation smoothed over ±10 s, ≥ 0.5 m/s along the track; a stop of up to 3 min on the lift, while the
+elevation drops ≤ 8 m, stays in the ride; never across a break) and stores them as `WorkoutStreams.lifts`. On a ride
 `moving` is 0 and `dist` stands still, as across a break: moving time, distance and speed are the runs'. Elevation gain
 and loss count outside the rides (`trackPieces`; `stitchElevation` for distance grids), the recorded ascent
-(`HKElevationAscended`, a FIT file's total ascent) is not used, the distance is not calibrated to the recorded one
-(a track without elevation, where no ride can be found, keeps the recorded distance) and there are no km splits. The activity analysis adds the runs and lifts (`ActivityAnalysis.snow`) and leaves out
+(`HKElevationAscended`, a FIT file's total ascent) is not used, the distance is not calibrated to the recorded one and
+there are no km splits. The activity analysis adds the runs and lifts (`ActivityAnalysis.snow`) and leaves out
 decoupling and efficiency; the UI shows the descent (`shownElevation`, the review's `reviewElevation`, the records'
-`descent` highlight). A segment cannot span a ride (`cutsOf` in `features/maps/segments.ts`).
+`descent` highlight). A segment cannot span a ride (`cutsOf` in `features/maps/segments.ts`). Without an elevation in
+the track (or without a track) no ride can be found: distance, moving time and descent are then taken as for other
+sports, lift rides not left out, but there is no elevation gain (the recorded ascent is still not used) and no `snow`.
 
 **FIT files** (other watches): the same job imports a `.fit` file, a folder of them or a zip without `export.xml`
 (`src/import/fit`, Garmin's `@garmin/fitsdk` decoder). Each file becomes a workout (`ext_key` `fit:<serial>:<start>`)

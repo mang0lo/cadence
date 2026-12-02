@@ -10,8 +10,9 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
 - **What counts for a trophy**: click a trophy (on the Trophies page, in *What's new* and in the week, month and year
   reviews) to see everything that counts for it, from the same rules as the trophy itself: the activities with their
   start time, distance or climbing and the running total, the activities or triathlon days that reach a distance (or
-  your best attempt so far), the days, weeks or weekends of a streak, the ring days and the completed challenges. The
-  activity that earned the trophy is highlighted; hidden activities and duplicates never count.
+  your best attempt so far), the days or weeks of a streak, the weekends, perfect weeks and ring days and the completed
+  challenges. What earned the trophy is highlighted, and *Show where you earned it* jumps to it; hidden activities and
+  duplicates never count.
 
 ### Fixed
 
@@ -21,12 +22,15 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   of the elevation gain (on its card, in the list, in the week and month review and as *Most descent* among the
   records' highlights) and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run);
   climbs only show where it went up on foot, as on a ski tour. Its distance, moving time and speed are the runs', and a
-  segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Cross-country skiing
-  is unchanged. After the update Cadence recomputes every activity once in the background.
-- **Activity page**: the climbing of a selected section is counted like the activity's own elevation gain (smoothed),
-  so altimeter noise is no climbing.
-- **Triathlon trophies**: the activity that earned one is the first leg of the triathlon, no longer an earlier swim,
-  ride or run that day (such as a warm-up).
+  segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Where a ski day's
+  track has no elevation (or there is no track), its lift rides cannot be found or left out of its distance and moving
+  time, it counts no climbing (the recorded ascent includes them) and it has no *Runs & lifts* card. Cross-country
+  skiing is unchanged. After the update Cadence recomputes every activity once in the background.
+- **Activity page**: the climbing of a selected section is counted like the elevation gain Cadence computes from the
+  track (smoothed), so altimeter noise is no climbing. Where the watch recorded the ascent, the activity's own
+  elevation gain is that one, so the two can differ.
+- **Triathlon trophies**: the activity that earned one is the first of the triathlon's legs (the day's longest swim,
+  ride and run), no longer a shorter swim, ride or run before it (such as a warm-up).
 
 ## [1.1.0] – 2026-11-28
 
