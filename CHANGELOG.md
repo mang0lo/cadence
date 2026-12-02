@@ -3,7 +3,24 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
-## [Unreleased]
+## [1.2.0] – 2026-12-02
+
+Cadence 1.2: click a trophy to see everything that counts for it, and ski days without the lift rides — they no longer
+count as climbing, distance or moving time, and a ski day shows its descent and its runs instead. Plus fixes for the
+climbing of a selected section, triathlon trophies, the trophies while Cadence recomputes after an update, *What's new*
+and COROS ring days.
+
+### Install
+
+- **Mac app**: `Cadence-1.2.0.dmg` below (macOS 14+, Apple silicon; not notarized: **System Settings → Privacy &
+  Security → Open Anyway**).
+- **Linux**: `Cadence-1.2.0-linux-x86_64.AppImage` or the `.deb` below; `./install.sh path/to/Cadence.AppImage` (from
+  the repository) adds it to your launcher.
+- **Windows**: the `Cadence-Setup-1.2.0-win-x64.exe` installer or the portable `Cadence-1.2.0-win-x64-portable.exe`
+  below.
+- **Server**: `ghcr.io/mang0lo/cadence:v1.2.0` (also `:latest`).
+- After the update Cadence recomputes every activity once in the background (progress on the Import page), so ski days
+  leave out their lift rides. Nothing else is needed from you: your data, goals and settings stay.
 
 ### Added
 
