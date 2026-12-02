@@ -11,7 +11,9 @@ import {
   jobSourceLabel,
   jobStepLabel,
   loadJobs,
+  pastTrophyStep,
   stepKey,
+  trophiesStoredSince,
   uploadFailure,
   uploadQueue,
   waitingJobs,
@@ -296,22 +298,69 @@ describe('job labels', () => {
 
   it('knows every derive step of the server', () => {
     // the server reports the id of the running step (job.stepId): a step added there needs a translation
-    const root = fileURLToPath(new URL('../../../../server/src', import.meta.url));
-    const steps: { id: string; label: string }[] = [];
-    const walk = (dir: string) => {
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        const p = path.join(dir, e.name);
-        if (e.isDirectory()) walk(p);
-        else if (p.endsWith('.ts')) {
-          const src = fs.readFileSync(p, 'utf8');
-          for (const m of src.matchAll(/id: '([a-z]+\.[a-z-]+)',\s*label: '([^']+)'/g)) steps.push({ id: m[1]!, label: m[2]! });
-        }
-      }
-    };
-    walk(root);
+    const steps = serverSteps();
     expect(steps.length).toBeGreaterThan(10);
     for (const s of steps) expect(stepKey(s.id), `${s.id} (${s.label})`).not.toBeNull();
     // ids, not English labels, are what the translations hang on
     for (const s of steps) expect(stepKey(s.label), s.label).toBeNull();
+  });
+});
+
+const serverSrc = fileURLToPath(new URL('../../../../server/src', import.meta.url));
+
+/** The derive steps of the server (id and English label), from its sources. */
+function serverSteps(): { id: string; label: string }[] {
+  const steps: { id: string; label: string }[] = [];
+  const walk = (dir: string) => {
+    for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
+      const p = path.join(dir, e.name);
+      if (e.isDirectory()) walk(p);
+      else if (p.endsWith('.ts')) {
+        const src = fs.readFileSync(p, 'utf8');
+        for (const m of src.matchAll(/id: '([a-z]+\.[a-z-]+)',\s*label: '([^']+)'/g)) steps.push({ id: m[1]!, label: m[2]! });
+      }
+    }
+  };
+  walk(serverSrc);
+  return steps;
+}
+
+describe('trophies stored by a running job', () => {
+  const at = (stepId: string | null, over: Partial<ImportJob> = {}) =>
+    job('running', { id: 'r', phase: 'derive', stepId, ...over });
+
+  it('reports a job once its derive runs a step after the trophy step, also when no poll saw the trophy step', () => {
+    expect(trophiesStoredSince([at('consistency.achievements')], [at('maps.geometry')]).map((j) => j.id)).toEqual(['r']);
+    expect(trophiesStoredSince([at('activities.analysis')], [at('health.sleep')]).map((j) => j.id)).toEqual(['r']);
+    // a job started and already that far between two polls (a quick COROS batch)
+    expect(trophiesStoredSince([job('done')], [at('maps.routes')]).map((j) => j.id)).toEqual(['r']);
+    expect(trophiesStoredSince([at(null, { phase: 'parse' })], [at('maps.segments')]).map((j) => j.id)).toEqual(['r']);
+  });
+
+  it('reports it only once, and nothing before the trophy step is done, on the first load or for a finished job', () => {
+    expect(trophiesStoredSince([at('maps.geometry')], [at('health.record-sources')])).toEqual([]);
+    for (const step of ['core.workouts', 'connect.coros', 'consistency.achievements'])
+      expect(trophiesStoredSince([at('core.workouts')], [at(step)]), step).toEqual([]);
+    expect(trophiesStoredSince([at('core.workouts')], [at(null, { phase: 'finalize' })])).toEqual([]);
+    expect(trophiesStoredSince(undefined, [at('maps.geometry')])).toEqual([]);
+    // the job's end reloads everything (finishedSince)
+    expect(trophiesStoredSince([at('core.workouts')], [job('done', { id: 'r', stepId: 'maps.geometry' })])).toEqual([]);
+    // a step this version does not know: the job's end shows the trophies
+    expect(pastTrophyStep(at('maps.something-new'))).toBe(false);
+  });
+
+  it('knows which derive steps of the server run after the trophy step', () => {
+    // the server runs the core steps, then each feature's steps in the order of its feature list; a step's id starts
+    // with the name of its feature
+    const index = fs.readFileSync(path.join(serverSrc, 'features/index.ts'), 'utf8');
+    const features = /export const features: Feature\[\] = \[([^\]]+)\]/.exec(index)?.[1]?.split(',').map((f) => f.trim());
+    expect(features).toContain('consistency');
+    const rank = (id: string) => (id.startsWith('core.') ? -1 : features!.indexOf(id.split('.')[0]!));
+    const steps = serverSteps();
+    // the trophy step is its feature's only step
+    expect(steps.filter((s) => s.id.startsWith('consistency.')).map((s) => s.id)).toEqual(['consistency.achievements']);
+    expect(steps.filter((s) => rank(s.id) > rank('consistency.achievements')).length).toBeGreaterThan(3);
+    for (const s of steps)
+      expect(pastTrophyStep(at(s.id)), s.id).toBe(rank(s.id) > rank('consistency.achievements'));
   });
 });

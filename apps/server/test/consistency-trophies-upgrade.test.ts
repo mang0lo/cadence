@@ -303,6 +303,10 @@ describe('trophies after an update that re-derives every workout', () => {
     // an import's workouts, not derived yet, change the stored trophies only in its trophy step: nothing provisional
     run(db, 'UPDATE workouts SET derived_version = 0 WHERE id = (SELECT MIN(id) FROM workouts WHERE athlete_id = 1)');
     expect(flags()).toEqual(['absent', 'absent', 'absent', 'absent']);
+    // also when a read computes the trophies again meanwhile (a first import, "Delete all data", other rules or week
+    // start): the import's workouts wait for its own derive, not for the upgrade
+    run(db, 'DELETE FROM settings WHERE athlete_id = 1 AND key = ?', [META_KEY]);
+    expect(flags()).toEqual(['absent', 'absent', 'absent', 'absent']);
     db.close();
   }, 120_000);
 

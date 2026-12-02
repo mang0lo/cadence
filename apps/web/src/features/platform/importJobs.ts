@@ -85,7 +85,7 @@ export async function loadJobs(
 // The interface shows translated labels derived from the structured fields instead: status, phase, the id of the
 // derive step (job.stepId) and the code of a failed job (job.errorCode).
 
-/** Derive steps by id (job.stepId) → key in platform.import.steps. */
+/** Derive steps by id (job.stepId) → key in platform.import.steps, in the order the server runs them. */
 const STEP_KEYS: Record<string, string> = {
   'core.workouts': 'workouts',
   'core.duplicates': 'duplicates',
@@ -97,8 +97,8 @@ const STEP_KEYS: Record<string, string> = {
   'connect.coros': 'corosDaily',
   'consistency.achievements': 'trophies',
   'maps.geometry': 'mapGeometry',
-  'maps.segments': 'segments',
   'maps.routes': 'routes',
+  'maps.segments': 'segments',
   'health.sleep': 'sleep',
   'health.ecg': 'ecg',
   'health.record-sources': 'recordSources',
@@ -107,6 +107,28 @@ const STEP_KEYS: Record<string, string> = {
 /** Key of a derive step id in platform.import.steps, null when unknown. */
 export const stepKey = (stepId: string | null | undefined): string | null =>
   stepId && Object.hasOwn(STEP_KEYS, stepId) ? STEP_KEYS[stepId]! : null;
+
+/** The derive step that stores the trophies, which the Trophies page, the reviews and What's new read. */
+const TROPHY_STEP = 'consistency.achievements';
+const STEP_ORDER = Object.keys(STEP_KEYS);
+
+/**
+ * Whether a running job has stored its trophies: its derive runs a step after the trophy step. A step this version
+ * does not know counts as not after it (the job's end then shows the new trophies).
+ */
+export const pastTrophyStep = (j: ImportJob | undefined): boolean =>
+  j?.status === 'running' && j.phase === 'derive' && STEP_ORDER.indexOf(j.stepId ?? '') > STEP_ORDER.indexOf(TROPHY_STEP);
+
+/**
+ * Jobs that stored their trophies since the previous list: past the trophy step now and not before (a poll can miss
+ * the quick step itself, a later one tells it is done). The steps after it (maps, health) can take minutes, which the
+ * views of the trophies need not wait for. Nothing on the first load (see finishedSince).
+ */
+export function trophiesStoredSince(prev: ImportJob[] | undefined, next: ImportJob[]): ImportJob[] {
+  if (!prev) return [];
+  const before = new Map(prev.map((j) => [j.id, j]));
+  return next.filter((j) => pastTrophyStep(j) && !pastTrophyStep(before.get(j.id)));
+}
 
 /** What the job does right now, e.g. "Analysing workouts". */
 export function jobPhaseLabel(t: TFunction, job: ImportJob): string {

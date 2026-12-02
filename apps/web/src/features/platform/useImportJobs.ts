@@ -1,7 +1,16 @@
 import { useQuery, type QueryFunctionContext } from '@tanstack/react-query';
 import type { ImportJob } from '@cadence/shared';
 import { api } from '@/lib/api';
-import { currentJob, finishedSince, isActive, loadJobs, waitingJobs, wantsFullList, type JobsIo } from './importJobs';
+import {
+  currentJob,
+  finishedSince,
+  isActive,
+  loadJobs,
+  trophiesStoredSince,
+  waitingJobs,
+  wantsFullList,
+  type JobsIo,
+} from './importJobs';
 
 export { isActive } from './importJobs';
 
@@ -31,7 +40,9 @@ export function jobEndSeenAt(id: string): number {
 
 /**
  * Runs once per fetch, however many components show the jobs: when a job finished since the last fetch, every other
- * query is invalidated, so all pages show the new data.
+ * query is invalidated, so all pages show the new data. When a running job stored its trophies, the consistency
+ * feature's queries are: its views of them (the Trophies page, a trophy's list, the reviews) agree from then on, not
+ * only from the job's end, which waits for the steps after it.
  */
 async function fetchJobs({ client, queryKey }: QueryFunctionContext): Promise<ImportJob[]> {
   const query = client.getQueryCache().find({ queryKey, exact: true });
@@ -44,6 +55,8 @@ async function fetchJobs({ client, queryKey }: QueryFunctionContext): Promise<Im
     const now = Date.now();
     for (const j of ended) endSeen.set(j.id, now);
     void client.invalidateQueries({ predicate: (q) => q.queryKey[1] !== 'import-jobs' });
+  } else if (trophiesStoredSince(prev, res.jobs).length) {
+    void client.invalidateQueries({ queryKey: ['consistency'] });
   }
   return res.jobs;
 }

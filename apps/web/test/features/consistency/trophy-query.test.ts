@@ -3,17 +3,17 @@
  * defaults, real staleness (Date.now moves on) and a stubbed server; no DOM. Coming back to a trophy shows the pages
  * already loaded without loading every one of them again (each page replays the whole history on the server), unless
  * the trophies are provisional (the recompute after an update), and every change of the data still loads them again:
- * the end of a job (useImportJobs), a new name, sport or hidden flag of an activity (patchOutdates), a settings change
- * the server computes with (isStaleAfter), login and "Delete all data" (every query). While provisional, the Trophies
- * page and the reviews load again on every visit too.
+ * a job once it has stored the trophies and its end (useImportJobs), a new name, sport or hidden flag of an activity
+ * (patchOutdates), a settings change the server computes with (isStaleAfter), login and "Delete all data" (every
+ * query). While provisional, the Trophies page and the reviews load again on every visit too.
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InfiniteQueryObserver, QueryClient, QueryObserver, type QueryObserverOptions } from '@tanstack/react-query';
 import type { ImportJob, ImportStatus, TrophyDetail } from '@cadence/shared';
 
-// useImportJobs, useTrophies and the reviews are hooks: their query options are taken from useQuery to run them in a
-// plain observer
-const hooked = vi.hoisted(() => ({ options: undefined as unknown }));
+// useImportJobs, useTrophies, the reviews and useTrophy are hooks: their query options are taken from useQuery and
+// useInfiniteQuery to run them in a plain observer (`client`: the one useTrophy gets)
+const hooked = vi.hoisted(() => ({ options: undefined as unknown, infinite: undefined as unknown, client: undefined as unknown }));
 vi.mock('@tanstack/react-query', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@tanstack/react-query')>();
   return {
@@ -22,11 +22,18 @@ vi.mock('@tanstack/react-query', async (importOriginal) => {
       hooked.options = options;
       return { data: undefined, error: null };
     },
+    useInfiniteQuery: (options: unknown) => {
+      hooked.infinite = options;
+      return { data: undefined, isFetching: false };
+    },
+    useQueryClient: () => hooked.client,
   };
 });
+// useTrophy's effect (keepAgreeingTrophyPages) needs a render: left out here
+vi.mock('react', async (importOriginal) => ({ ...(await importOriginal<typeof import('react')>()), useEffect: () => undefined }));
 
 import { patchOutdates } from '@/features/activities/lib/invalidation';
-import { trophyQuery, usePeriodReview, useTrophies, useYearReview } from '@/features/consistency/api';
+import { trophyQuery, usePeriodReview, useTrophies, useTrophy, useYearReview } from '@/features/consistency/api';
 import { jobEndSeenAt, useImportJobs } from '@/features/platform/useImportJobs';
 import { queryClient as appClient } from '@/lib/api';
 import { isStaleAfter } from '@/lib/settings';
@@ -75,11 +82,13 @@ function page(offset: number, limit: number): TrophyDetail {
   };
 }
 
-const job = (status: ImportStatus): ImportJob => ({
+/** The job; `stepId`: the derive step it runs. */
+const job = (status: ImportStatus, stepId: string | null = null): ImportJob => ({
   id: 'job-1',
   kind: 'import',
   status,
   phase: status === 'running' ? 'derive' : null,
+  stepId: status === 'running' ? stepId : null,
   progress: status === 'done' ? 1 : 0.5,
   message: null,
   sourceName: 'export.zip',
@@ -133,9 +142,9 @@ async function settled(o: { getCurrentResult: () => { fetchStatus: string; statu
   throw new Error('query did not settle');
 }
 
-/** The trophy page, open (subscribed) until `leave` is called. */
-async function open(client: QueryClient) {
-  const o = new InfiniteQueryObserver(client, trophyQuery(KEY));
+/** The trophy page, open (subscribed) until `leave` is called; `options`: as useTrophy passes them. */
+async function open(client: QueryClient, options = trophyQuery(KEY)) {
+  const o = new InfiniteQueryObserver(client, options);
   const leave = o.subscribe(() => undefined);
   // the cached pages are there at once
   const shownAtOnce = o.getCurrentResult().data?.pages.length ?? 0;
@@ -203,9 +212,6 @@ describe('coming back to a trophy page', () => {
     server.provisional = false;
     expect(await reopen()).toEqual([0, 50, 100]);
     expect(await reopen()).toEqual([]);
-    // an import running changes nothing here (it changes the Trophies page only in its trophy step)
-    server.jobs = [job('running')];
-    expect(await reopen()).toEqual([]);
   });
 
   it('the Trophies page and the reviews load again on every visit while the trophies are provisional', async () => {
@@ -260,5 +266,55 @@ describe('coming back to a trophy page', () => {
     expect(server.requests).toEqual([0, 50, 100, 150]);
     // and the tab noted when it saw the job end (What's new trusts only the trophies loaded after it)
     expect(jobEndSeenAt('job-1')).toBeGreaterThanOrEqual(polled);
+  });
+
+  it('loads every page shown again once a running job has stored the trophies (its trophy step), as the Trophies page', async () => {
+    const client = newClient();
+    hooked.client = client;
+    server.jobs = [job('running', 'core.workouts')];
+    useImportJobs();
+    const jobs = new QueryObserver(client, hooked.options as QueryObserverOptions<ImportJob[]>);
+    const stopJobs = jobs.subscribe(() => undefined);
+    await settled(jobs);
+    const poll = async (stepId: string | null, status: ImportStatus = 'running') => {
+      server.jobs = [job(status, stepId)];
+      await jobs.refetch();
+      await new Promise((res) => setTimeout(res, 0));
+    };
+    // the trophy as TrophyPage opens it (useTrophy, with the job in the app shell's list), then the Trophies page
+    const visit = async (pages = 1) => {
+      useTrophy(KEY);
+      const { o, leave } = await open(client, hooked.infinite as ReturnType<typeof trophyQuery>);
+      for (let p = o.getCurrentResult().data!.pages.length; p < pages; p++) {
+        await o.fetchNextPage();
+        await settled(o);
+      }
+      leave();
+      useTrophies();
+      const trophies = new QueryObserver(client, hooked.options as QueryObserverOptions);
+      const stop = trophies.subscribe(() => undefined);
+      await new Promise((res) => setTimeout(res, 0));
+      await settled(trophies);
+      stop();
+      const loaded = { pages: server.requests, trophies: server.views.length };
+      server.requests = [];
+      server.views = [];
+      return loaded;
+    };
+    expect(await visit(3)).toEqual({ pages: [0, 50, 100], trophies: 1 });
+    // before the trophy step and in it: the trophies on the server are the ones loaded
+    for (const step of ['activities.analysis', 'consistency.achievements']) {
+      await poll(step);
+      expect(await visit(), step).toEqual({ pages: [], trophies: 0 });
+    }
+    // past it (the map and health steps can take minutes): loaded again once
+    await poll('maps.geometry');
+    expect(await visit()).toEqual({ pages: [0, 50, 100], trophies: 1 });
+    await poll('health.sleep');
+    expect(await visit()).toEqual({ pages: [], trophies: 0 });
+    // and at the job's end (every query)
+    await poll(null, 'done');
+    expect(await visit()).toEqual({ pages: [0, 50, 100], trophies: 1 });
+    stopJobs();
   });
 });

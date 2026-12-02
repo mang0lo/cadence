@@ -65,13 +65,13 @@ export const trophyQuery = (key: string | undefined) =>
     // never another trophy's list while this one loads
     placeholderData: undefined,
     // Never stale by age: a refetch loads every page shown again, and each page replays the whole history on the
-    // server. The list changes only with the data, and every change of it invalidates this key: the end of a job
-    // (import, sync, rebuild; useImportJobs), a new name, sport or hidden flag of an activity (patchOutdates), a
-    // setting the server computes with (the first day of the week; isStaleAfter), login and "Delete all data" (every
-    // query); a restored backup reloads the app. Except while the trophies are provisional (the recompute after an
-    // update; TrophyDetail.provisional): every batch it commits changes them, and the Trophies page and the reviews then
-    // load again each time they are opened (trophiesStaleTime), so the trophy does too. An import changes the trophies
-    // of those views only in its trophy step, so a list loaded before it stays until its end reloads every view.
+    // server. The list changes only with the data, and every change of it invalidates this key: a job (import, sync,
+    // rebuild) once it has stored its trophies, so the list agrees with the Trophies page and the reviews, and at its
+    // end (useImportJobs), a new name, sport or hidden flag of an activity (patchOutdates), a setting the server
+    // computes with (the first day of the week; isStaleAfter), login and "Delete all data" (every query); a restored
+    // backup reloads the app. Except while the trophies are provisional (the recompute after an update;
+    // TrophyDetail.provisional): every batch it commits changes them, and the Trophies page and the reviews then load
+    // again each time they are opened (trophiesStaleTime), so the trophy does too.
     staleTime: (query) => (query.state.data?.pages.some((p) => p.provisional) ? 0 : Infinity),
   });
 
