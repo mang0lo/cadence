@@ -29,7 +29,8 @@ export interface AchievementDef {
 
 /**
  * Bump when rules or the catalog change: stored results are then recomputed on the next read.
- * 3: a triathlon day is earned with its first leg (was the day's first swim, ride or run, also a warm-up before).
+ * 3: a triathlon day is earned with the first of the day's longest swim, ride and run (was the day's first swim, ride
+ *    or run, also a warm-up before).
  */
 export const ACHIEVEMENTS_VERSION = 3;
 

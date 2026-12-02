@@ -174,7 +174,9 @@ Version constants make stored results stale when their computation changes; bump
   trophy) and `listOf` (what counts for it, `GET /api/consistency/trophies/:key`), both from the same `prepare`d
   facts: change them together; `apps/server/test/consistency-trophy-entries.test.ts` checks that they agree, and
   `consistency-trophy-oracle.test.ts` checks both against its own plain reading of the rules (`expected`, change it
-  too) on random histories.
+  too) on random histories. Stored results also note the `DERIVE_VERSION` they come from: while workouts of an older
+  one wait for the upgrade derive, a read's recompute is provisional (repeated on every read, never the baseline for
+  new trophies).
 
 ## Import and derive
 

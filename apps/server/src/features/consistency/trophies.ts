@@ -1,9 +1,10 @@
 /**
  * Trophies: the derive step evaluates the catalog against the full history and caches the results in
  * consistency_achievements (with the day + activity that earned each one). Reads recompute lazily when the
- * cache is missing or was written by an older rule version. Monthly challenges are computed on the fly.
- * The cache's state (rule version, week start) lives in the setting consistency.achievementsMeta, which a data reset
- * removes together with the rows (Feature.onReset).
+ * cache is missing or stale (older rules or derivation, another week start), and on every read while workouts of an
+ * older DERIVE_VERSION wait for the upgrade derive (provisional, see ensureAchievements). Monthly challenges are
+ * computed on the fly. The cache's state (AchievementsMeta) lives in the setting consistency.achievementsMeta, which a
+ * data reset removes together with the rows (Feature.onReset).
  */
 import {
   ACHIEVEMENT_TIERS,
@@ -19,6 +20,7 @@ import {
 } from '@cadence/shared';
 import { all, get, json, run, tx, type Db } from '../../db/db';
 import { getSetting, setSetting } from '../../core/settings';
+import { DERIVE_VERSION } from '../../derive/context';
 import type { DeriveContext, DeriveStep } from '../types';
 import { localDay, nowSec } from '../../lib/time';
 import {
@@ -37,6 +39,35 @@ import { daysBetween, daysInMonth, localParts, monthEndOf } from './days';
 const META_KEY = 'consistency.achievementsMeta';
 /** An achievement counts as "new" for this long after an import first found it. */
 const NEW_WINDOW_S = 14 * 86400;
+
+/** State of the stored trophies (setting consistency.achievementsMeta). */
+interface AchievementsMeta {
+  /** ACHIEVEMENTS_VERSION of the rules they were computed with. */
+  version?: number;
+  computedAt?: number;
+  weekStart?: number;
+  /** DERIVE_VERSION of the workouts they were computed from. */
+  derive?: number;
+  /** Computed by a read while workouts of an older DERIVE_VERSION waited for the upgrade derive: never current. */
+  provisional?: boolean;
+}
+
+const readMeta = (db: Db, athleteId: number) => getSetting<AchievementsMeta | null>(db, athleteId, META_KEY, null);
+
+/** The stored trophies hold: computed by today's rules and derivation for the week start, and not provisional. */
+const isCurrent = (meta: AchievementsMeta | null, weekStart: number): boolean =>
+  !!meta &&
+  meta.version === ACHIEVEMENTS_VERSION &&
+  meta.derive === DERIVE_VERSION &&
+  meta.weekStart === weekStart &&
+  !meta.provisional;
+
+/** Workouts derived by an older DERIVE_VERSION wait for the upgrade derive (0: not derived yet, an import's). */
+const upgrading = (db: Db, athleteId: number): boolean =>
+  !!get(db, 'SELECT 1 FROM workouts WHERE athlete_id = ? AND derived_version > 0 AND derived_version < ? LIMIT 1', [
+    athleteId,
+    DERIVE_VERSION,
+  ]);
 
 interface History {
   input: EvalInput;
@@ -143,19 +174,20 @@ export interface RecomputeResult {
 /**
  * Evaluate and store all achievements of an athlete. Trophies earned since the previous computation are stamped
  * as new (first_seen_at), except on an initial computation: no cache yet (first import, after a data reset), a cache
- * of another rule version or week start (also when an import runs before anyone opened the trophies after the
- * change), or `initial` set by the caller (the first import). Those only repeat the history; nothing there is news.
+ * of another rule version, derivation or week start (also when an import runs before anyone opened the trophies after
+ * the change), a provisional cache, or `initial` set by the caller (the first import). Those only repeat the history;
+ * nothing there is news. `provisional`: stored as such (see ensureAchievements).
  */
 export function recomputeAchievements(
   db: Db,
   athleteId: number,
   now = nowSec(),
-  o: { initial?: boolean } = {},
+  o: { initial?: boolean; provisional?: boolean } = {},
 ): RecomputeResult {
   const h = loadHistory(db, athleteId);
   const catalog = buildCatalog({ sports: h.sports, hasRings: h.hasRings });
   const results = evaluateAchievements(catalog, h.input);
-  const meta = getSetting<{ version?: number; weekStart?: number } | null>(db, athleteId, META_KEY, null);
+  const meta = readMeta(db, athleteId);
   let earned = 0;
   let newlyEarned = 0;
   tx(db, () => {
@@ -166,12 +198,7 @@ export function recomputeAchievements(
         [athleteId],
       ).map((r) => [r.key, r]),
     );
-    const initial =
-      !!o.initial ||
-      !meta ||
-      meta.version !== ACHIEVEMENTS_VERSION ||
-      meta.weekStart !== h.input.weekStart ||
-      prev.size === 0;
+    const initial = !!o.initial || !isCurrent(meta, h.input.weekStart) || prev.size === 0;
     run(db, 'DELETE FROM consistency_achievements WHERE athlete_id = ?', [athleteId]);
     catalog.forEach((d, i) => {
       const r = results[i]!;
@@ -208,19 +235,28 @@ export function recomputeAchievements(
         ],
       );
     });
-    setSetting(db, athleteId, META_KEY, { version: ACHIEVEMENTS_VERSION, computedAt: now, weekStart: h.input.weekStart });
+    const state: AchievementsMeta = {
+      version: ACHIEVEMENTS_VERSION,
+      computedAt: now,
+      weekStart: h.input.weekStart,
+      derive: DERIVE_VERSION,
+      ...(o.provisional ? { provisional: true } : {}),
+    };
+    setSetting(db, athleteId, META_KEY, state);
   });
   return { total: catalog.length, earned, newlyEarned };
 }
 
 /**
- * Recompute when the cache is missing or stale (older rules, never derived, other week start). Trophies that only
- * appear because of that are not news: nothing is flagged new.
+ * Recompute when the cache is missing or stale (older rules or derivation, never derived, other week start). Trophies
+ * that only appear because of that are not news: nothing is flagged new. While workouts of an older DERIVE_VERSION
+ * wait for the upgrade derive, the result is provisional: computed from values about to change, it is computed again
+ * on every read (every view then agrees with the trophy page, which evaluates the current values), and the next
+ * trophy step of a derive takes nothing in it as the baseline for news.
  */
 export function ensureAchievements(db: Db, athleteId: number): void {
-  const meta = getSetting<{ version?: number; weekStart?: number } | null>(db, athleteId, META_KEY, null);
-  if (!meta || meta.version !== ACHIEVEMENTS_VERSION || meta.weekStart !== weekStartOfAthlete(db, athleteId))
-    recomputeAchievements(db, athleteId, nowSec(), { initial: true });
+  if (isCurrent(readMeta(db, athleteId), weekStartOfAthlete(db, athleteId))) return;
+  recomputeAchievements(db, athleteId, nowSec(), { initial: true, provisional: upgrading(db, athleteId) });
 }
 
 /** "Delete all data" empties consistency_achievements (Feature.onReset): the state of the cache goes with it. */
