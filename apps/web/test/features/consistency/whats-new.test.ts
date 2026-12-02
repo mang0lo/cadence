@@ -122,7 +122,8 @@ describe("What's new card", () => {
     const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
     // loaded while the import ran (or before it): the trophies it earned were not earned yet
     const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
-    client.setQueryData(['consistency', 'trophies', { today: todayKey() }], { achievements: before } as TrophiesResponse);
+    const loaded = { achievements: before } as TrophiesResponse;
+    client.setQueryData(['consistency', 'trophies', { today: todayKey() }], loaded);
     // the end of the import reloads every query (useImportJobs)
     void client.invalidateQueries();
     const html = render(client);
@@ -131,11 +132,13 @@ describe("What's new card", () => {
   });
 
   it('shows the trophies of the import when the current ones could not be loaded again', async () => {
-    vi.stubGlobal('fetch', async () => new Response('{}', { status: 409, headers: { 'content-type': 'application/json' } }));
+    const refused = () => new Response('{}', { status: 409, headers: { 'content-type': 'application/json' } });
+    vi.stubGlobal('fetch', async () => refused());
     try {
       const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
       const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
-      const query = apiQuery<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', { today: todayKey() });
+      const params = { today: todayKey() };
+      const query = apiQuery<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', params);
       client.setQueryData(query.queryKey, { achievements: before } as TrophiesResponse);
       await expect(client.fetchQuery({ ...query, staleTime: 0 })).rejects.toThrow();
       expect(links(render(client))).toEqual([climbed.key, alpine.key]);

@@ -78,7 +78,18 @@ function page(offset: number, limit: number): TrophyDetail {
       value: null,
       total: offset + i + 1,
       earning: offset + i === server.earningIndex,
-      activities: [{ id, name: `Activity ${id}`, sport: 'run', startTs: 1_735_700_000 + id * 3600, tzMin: 60, distanceM: 5000, elevationGainM: 10, leg: null }],
+      activities: [
+        {
+          id,
+          name: `Activity ${id}`,
+          sport: 'run',
+          startTs: 1_735_700_000 + id * 3600,
+          tzMin: 60,
+          distanceM: 5000,
+          elevationGainM: 10,
+          leg: null,
+        },
+      ],
       challenge: null,
     })),
     total: server.list.length,
@@ -98,7 +109,8 @@ beforeEach(() => {
   vi.stubGlobal('fetch', async (input: string) => {
     const u = new URL(input, 'http://localhost');
     if (server.down) throw new TypeError('Failed to fetch');
-    if (decodeURIComponent(u.pathname) !== `/api/consistency/trophies/${KEY}`) throw new Error(`unexpected request ${u.pathname}`);
+    if (decodeURIComponent(u.pathname) !== `/api/consistency/trophies/${KEY}`)
+      throw new Error(`unexpected request ${u.pathname}`);
     const offset = Number(u.searchParams.get('offset'));
     server.offsets.push(offset);
     const body = JSON.stringify(page(offset, Number(u.searchParams.get('limit'))));
@@ -192,7 +204,7 @@ describe('trophy page: the list changes on the server between two pages', () => 
     expect(v.text).toContain('100 of 119');
   });
 
-  it('entries added before the next page (an import still running): no entry twice, the counts of the new list', async () => {
+  it('entries added before the next page (an import running): no entry twice, the counts of the new list', async () => {
     server.list = range(1, 60);
     server.earningIndex = null;
     const client = newClient();
@@ -219,7 +231,7 @@ describe('trophy page: the list changes on the server between two pages', () => 
     expect(v.listed).toEqual(range(1, 150));
   });
 
-  it('"Show where you earned it" loads the list again when it changes on the way, instead of mixing two lists', async () => {
+  it('"Show where you earned it" loads the list again when it changes on the way (no two lists mixed)', async () => {
     server.list = range(1, 300);
     server.earningIndex = 220;
     const client = newClient();
@@ -257,7 +269,7 @@ describe('trophy page: a request after the first page fails', () => {
     expect(v.text).not.toContain(NO_CONNECTION);
   });
 
-  it('a failed reload after a job keeps the trophy and its list, with Retry also when every entry is shown', async () => {
+  it('a failed reload after a job keeps the trophy and its list, with Retry also when all is shown', async () => {
     server.list = range(1, 80);
     server.earningIndex = null;
     const client = newClient();
