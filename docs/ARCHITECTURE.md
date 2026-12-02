@@ -349,8 +349,9 @@ paths, `navGroups`: groups) and is applied by `components/layout/navOrder.ts`: p
   `health_external_nights` (merged into `health_sleep_nights` by `features/health/sleep.ts`: they fill days without an
   Apple night and replace Apple's when the watch is preferred), and the daily goals as rings in `connect_rings` (Move =
   calories, Exercise = active time), shown in `activity_summaries` where Apple has no rings or the watch is preferred
-  (`connect.coros` re-applies the choice after every derive). A sync that changed the rings shown queues a light
-  derive (`workoutIds: []`, `records: false`, from the first changed day), so the stored trophies follow them.
+  (`connect.coros` re-applies the choice after every derive). A sync that changed what the stored trophies read from
+  the rings shown (a ring closed or opened, Move doubled, the first rings) queues a light derive (`workoutIds: []`,
+  `records: false`, from the first such day); new values that close no ring (today's calories growing) queue nothing.
 
 The settings key `connect.coros` holds the e-mail, the MD5 of the password (what COROS' login takes — it logs in like
 the password, so protect the data folder), the tokens and the sync state. It is never sent to the browser, left out of

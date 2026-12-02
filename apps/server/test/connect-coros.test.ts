@@ -756,6 +756,34 @@ describe('COROS health sync', () => {
     expect(derives.slice(1)).toEqual([{ origin: 'connect', workoutIds: [], sinceDay: today, records: false }]);
   });
 
+  it('rebuilds nothing for new values of the day as long as no ring closes (auto sync every 3 h)', async () => {
+    const { fake, sync, derives } = setup([], healthDays(today, 3));
+    // today's calories and active minutes as the watch counts them, Move goal 500 kcal, Exercise goal 30 min
+    const day = (kcal: number, min: number) =>
+      fake.state.calendar.set(ymd(today), {
+        calorie: kcal * 1000,
+        calorieStandardRate: Math.min(100, Math.floor(kcal / 5)),
+        motionTime: min * 60,
+        motionTimeStandardRate: Math.min(100, Math.floor((min * 100) / 30)),
+      });
+    day(150, 5);
+    await sync.connect(1, 'me@example.com', 'secret', 'eu');
+    await sync.start(1);
+    expect(derives).toHaveLength(1); // the first rings
+    // the day goes on: more calories and minutes, both rings still open (the trophies see no change)
+    for (const [kcal, min] of [[250, 10], [350, 15], [450, 20]] as const) {
+      day(kcal, min);
+      await sync.start(1);
+    }
+    expect(derives).toHaveLength(1);
+    // the Move ring closes: one rebuild from today; more calories after that change nothing again
+    day(520, 20);
+    await sync.start(1);
+    day(610, 25);
+    await sync.start(1);
+    expect(derives.slice(1)).toEqual([{ origin: 'connect', workoutIds: [], sinceDay: today, records: false }]);
+  });
+
   it("queues that rebuild behind the sync's own import, or adds it to a rebuild that still waits", async () => {
     const queue = new JobManager(db, { dbPath: path.join(dir, 'cadence.db'), uploadsDir: path.join(dir, 'uploads') }, 'inline');
     void queue.close(); // the jobs stay in the queue
@@ -776,11 +804,11 @@ describe('COROS health sync', () => {
       { kind: 'rederive', origin: 'workout', workoutIds: [7], sinceDay: addDays(today, -2), records: false },
       { kind: 'import', files: ['1001.fit'] },
     ]);
-    // nothing waits: the rings get a rebuild of their own, after the import the sync queued before them (its derive
-    // may have run before the rings were stored)
+    // nothing waits: the rings get a rebuild of their own (today's Exercise ring closed), after the import the sync
+    // queued before them (its derive may have run before the rings were stored)
     run(db, "UPDATE import_jobs SET status = 'done'");
     activities.push(act(2));
-    fake.state.calendar.set(ymd(today), { calorie: 650_000, calorieStandardRate: 100, motionTime: 1080, motionTimeStandardRate: 60 });
+    fake.state.calendar.set(ymd(today), { calorie: 450_000, calorieStandardRate: 100, motionTime: 2400, motionTimeStandardRate: 100 });
     await sync.start(1);
     expect(queued()).toEqual([
       { kind: 'import', files: ['1002.fit'] },

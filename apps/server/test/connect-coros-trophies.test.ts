@@ -15,6 +15,7 @@ import { updateSettings } from '../src/core/settings';
 import { openDb, run, type Db } from '../src/db/db';
 import { DERIVE_VERSION } from '../src/derive/context';
 import { storeCorosRings } from '../src/features/connect/coros-health';
+import { readAchievements, recomputeAchievements } from '../src/features/consistency/trophies';
 import type { MobileDay } from '../src/features/connect/coros-mobile';
 import { CorosSync } from '../src/features/connect/coros-sync';
 
@@ -48,17 +49,27 @@ const cal = (day: string, kcal: number, min: number): MobileDay => ({
 });
 
 describe('COROS rings: from which day the stored trophies are out of date', () => {
-  it('reports the first day whose rings in activity_summaries changed', () => {
+  it('reports the first day whose rings changed for the trophies: closed, opened, doubled, the first rings', () => {
     updateSettings(db, 1, { watch: 'coros' });
+    // the first rings, open ones too: the catalog gets its ring trophies
     const days = [cal('2026-06-02', 300, 10), cal('2026-06-01', 450, 15)];
     expect(storeCorosRings(db, 1, days)).toEqual({ days: 2, changedFrom: '2026-06-01' });
     // the same values again
     expect(storeCorosRings(db, 1, days)).toEqual({ days: 2, changedFrom: null });
-    // the next sync of the second day: more calories
-    expect(storeCorosRings(db, 1, [cal('2026-06-01', 450, 15), cal('2026-06-02', 650, 10)])).toEqual({
-      days: 2,
-      changedFrom: '2026-06-02',
-    });
+    // the next sync of the second day: more calories and minutes, both rings still open
+    const day2 = (kcal: number, min: number) =>
+      storeCorosRings(db, 1, [cal('2026-06-01', 450, 15), cal('2026-06-02', kcal, min)]).changedFrom;
+    expect(day2(550, 25)).toBeNull();
+    // the Move ring closes (goal 600 kcal), grows (still once), doubles, and Exercise closes
+    expect(day2(650, 25)).toBe('2026-06-02');
+    expect(day2(900, 25)).toBeNull();
+    expect(day2(1250, 25)).toBe('2026-06-02');
+    expect(day2(1400, 25)).toBeNull();
+    expect(day2(1400, 35)).toBe('2026-06-02');
+    // the Move ring of the day before closes as well (COROS counted more there): from that day
+    expect(storeCorosRings(db, 1, [cal('2026-06-01', 650, 15), cal('2026-06-02', 1400, 35)]).changedFrom).toBe(
+      '2026-06-01',
+    );
   });
 
   it("reports nothing while Apple's rings are shown, and the day COROS' rings take their place", () => {
@@ -70,15 +81,98 @@ describe('COROS rings: from which day the stored trophies are out of date', () =
     updateSettings(db, 1, { watch: 'apple' });
     expect(storeCorosRings(db, 1, [cal('2026-06-01', 300, 10)])).toEqual({ days: 1, changedFrom: null });
     expect(storeCorosRings(db, 1, [cal('2026-06-01', 650, 35)])).toEqual({ days: 1, changedFrom: null });
-    // a day without Apple's rings shows COROS'
-    const both = [cal('2026-06-01', 650, 35), cal('2026-06-02', 300, 10)];
+    // a day without Apple's rings shows COROS': open rings there are no news for the trophies, a closed one is
+    const open = [cal('2026-06-01', 300, 10), cal('2026-06-02', 300, 10)];
+    expect(storeCorosRings(db, 1, open)).toEqual({ days: 2, changedFrom: null });
+    const both = [cal('2026-06-01', 300, 10), cal('2026-06-02', 650, 10)];
     expect(storeCorosRings(db, 1, both)).toEqual({ days: 2, changedFrom: '2026-06-02' });
-    // the watch's own data preferred (Settings → My watch): COROS' rings replace Apple's
+    // the watch's own data preferred (Settings → My watch): COROS' open rings replace Apple's closed Move and Exercise
     updateSettings(db, 1, { watch: 'coros' });
     expect(storeCorosRings(db, 1, both)).toEqual({ days: 2, changedFrom: '2026-06-01' });
     // and Apple's come back when Apple is preferred again
     updateSettings(db, 1, { watch: 'apple' });
     expect(storeCorosRings(db, 1, both)).toEqual({ days: 2, changedFrom: '2026-06-01' });
+    // COROS' rings replace Apple's with the same rings closed (Stand is open in both): nothing for the trophies
+    updateSettings(db, 1, { watch: 'coros' });
+    expect(storeCorosRings(db, 1, [cal('2026-06-01', 650, 35), cal('2026-06-02', 650, 10)])).toEqual({
+      days: 2,
+      changedFrom: null,
+    });
+  });
+
+  it("reports the day whose closed Stand ring goes when COROS' rings are shown (COROS has none)", () => {
+    run(
+      db,
+      `INSERT INTO activity_summaries (athlete_id, day, active_energy_kcal, active_energy_goal_kcal, exercise_min,
+         exercise_goal_min, stand_hours, stand_goal_hours) VALUES (1, '2026-06-01', 700, 600, 35, 30, 12, 12)`,
+    );
+    updateSettings(db, 1, { watch: 'apple' });
+    const day = [cal('2026-06-01', 650, 35)];
+    expect(storeCorosRings(db, 1, day).changedFrom).toBeNull();
+    // the watch's own data preferred: Move and Exercise stay closed, the Stand ring (and the perfect day) is gone
+    updateSettings(db, 1, { watch: 'coros' });
+    expect(storeCorosRings(db, 1, day).changedFrom).toBe('2026-06-01');
+    // and comes back with Apple's rings
+    updateSettings(db, 1, { watch: 'apple' });
+    expect(storeCorosRings(db, 1, day).changedFrom).toBe('2026-06-01');
+  });
+
+  it('never leaves out a change of the trophies (the trophy rules on random rings as the oracle)', () => {
+    // the trophies a derive stores for the rings in activity_summaries (no workouts)
+    const trophies = () => {
+      recomputeAchievements(db, 1);
+      return readAchievements(db, 1)
+        .map((a) => `${a.key} ${a.progress} ${a.earnedDay}`)
+        .join('\n');
+    };
+    // the same pseudo-random rings on every run (mulberry32)
+    let seed = 20261202;
+    const random = () => {
+      seed = (seed + 0x6d2b79f5) | 0;
+      let t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const pick = <T>(xs: readonly T[]): T => xs[Math.floor(random() * xs.length)]!;
+    // around the goals of 600 kcal and 30 min: open, closed, doubled
+    const kcal = [0, 120, 300, 590, 600, 610, 900, 1190, 1200, 1210, 1500];
+    const min = [0, 5, 10, 29, 30, 31, 45, 59, 60, 61, 90];
+    const days = Array.from({ length: 10 }, (_, i) => addDays('2026-06-01', i));
+    updateSettings(db, 1, { watch: 'coros' });
+    let before = trophies();
+    let reported = 0;
+    let quiet = 0;
+    for (let round = 0; round < 300; round++) {
+      if (round === 100) {
+        // an Apple import: rings with Stand on two days, one of them by Move time
+        run(
+          db,
+          `INSERT INTO activity_summaries (athlete_id, day, active_energy_kcal, active_energy_goal_kcal, move_time_min,
+             move_time_goal_min, exercise_min, exercise_goal_min, stand_hours, stand_goal_hours)
+           VALUES (1, '2026-06-03', 1250.5, 600, NULL, NULL, 31, 30, 12, 12), (1, '2026-06-06', 300, 600, 45, 30, 20, 30, 9, 12)
+           ON CONFLICT (athlete_id, day) DO UPDATE SET active_energy_kcal = excluded.active_energy_kcal,
+             active_energy_goal_kcal = excluded.active_energy_goal_kcal, move_time_min = excluded.move_time_min,
+             move_time_goal_min = excluded.move_time_goal_min, exercise_min = excluded.exercise_min,
+             exercise_goal_min = excluded.exercise_goal_min, stand_hours = excluded.stand_hours,
+             stand_goal_hours = excluded.stand_goal_hours`,
+        );
+        before = trophies();
+      }
+      // Settings → My watch now and then
+      if (round > 100 && random() < 0.1) updateSettings(db, 1, { watch: random() < 0.5 ? 'coros' : 'apple' });
+      const from = Math.floor(random() * days.length);
+      const span = days.slice(from, from + 1 + Math.floor(random() * 4));
+      const r = storeCorosRings(db, 1, span.map((d) => cal(d, pick(kcal), pick(min))));
+      const after = trophies();
+      if (after !== before) {
+        expect(span, `round ${round}: the trophies changed`).toContain(r.changedFrom);
+        reported++;
+      } else if (r.changedFrom === null) quiet++;
+      before = after;
+    }
+    // both came up often (other syncs closed or opened a ring without changing a trophy: reported, no harm)
+    expect(reported).toBeGreaterThan(100);
+    expect(quiet).toBeGreaterThan(15);
   });
 });
 

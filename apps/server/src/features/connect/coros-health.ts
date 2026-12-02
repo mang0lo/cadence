@@ -5,6 +5,8 @@ import { fnv1a } from '../../lib/hash';
 import { dayString, parseDay } from '../../lib/time';
 import { getSettings } from '../../core/settings';
 import { preferred } from '../../core/sources';
+import { closed } from '../consistency/achievements';
+import { ringFractions } from '../consistency/data';
 import { rebuildSleepNights } from '../health/sleep';
 import { MOBILE_DATA, type MobileDay } from './coros-mobile';
 
@@ -353,7 +355,7 @@ export interface MobileSyncResult {
   days: number;
   nights: number;
   earliest: string | null;
-  /** First day whose rings in activity_summaries changed (storeCorosRings), null when none did. */
+  /** First day whose rings changed for the stored trophies (storeCorosRings), null when none did. */
   ringsFrom: string | null;
 }
 
@@ -449,6 +451,16 @@ const parseSummary = (json: string | null): Summary | null => {
 };
 const summaryOf = (row: Record<string, unknown>): Summary =>
   Object.fromEntries(SUMMARY_COLUMNS.map((c) => [c, typeof row[c] === 'number' ? row[c] : null])) as Summary;
+/**
+ * What the stored trophies read from a day's rings (consistency.achievements): which rings are closed and whether the
+ * Move ring is doubled ("closed" once more). A day without rings counts as open. New values that keep it change no
+ * trophy.
+ */
+const trophyRings = (s: Summary | undefined): string => {
+  const f = s ? ringFractions({ day: '', ...s }) : { move: null, exercise: null, stand: null };
+  const doubled = f.move !== null && closed(f.move - 1);
+  return [doubled ? 2 : closed(f.move) ? 1 : 0, closed(f.exercise) ? 1 : 0, closed(f.stand) ? 1 : 0].join('');
+};
 
 /** COROS sets goals in steps: calories in 10 kcal, active time in 5 min. Shares below `minValue` are too rough. */
 const KCAL_GOAL = { step: 10, minValue: 20 };
@@ -509,7 +521,8 @@ function ringStatements(db: Db) {
 /**
  * Bring one day of activity_summaries in line with the preferred source: COROS' rings where the watch is preferred
  * or Apple has none, else Apple's. `owned`: the row shows COROS' rings right now. Returns the Apple row the COROS
- * rings replace (kept in connect_rings.replaced, so preferring Apple again restores it) and whether the row changed.
+ * rings replace (kept in connect_rings.replaced, so preferring Apple again restores it) and the rings it wrote to the
+ * row (null: the row stays as it was).
  */
 function settleRingDay(
   st: ReturnType<typeof ringStatements>,
@@ -520,15 +533,15 @@ function settleRingDay(
   cur: Summary | undefined,
   owned: boolean,
   preferDevice: boolean,
-): { replaced: Summary | null; changed: boolean } {
+): { replaced: Summary | null; shown: Summary | null } {
   const apple = owned ? replaced : (cur ?? null);
   const show = (s: Summary) => {
-    if (cur && sameSummary(cur, s)) return false;
+    if (cur && sameSummary(cur, s)) return null;
     st.putSummary.run(athleteId, day, ...SUMMARY_COLUMNS.map((c) => s[c]));
-    return true;
+    return s;
   };
-  if (apple && !preferDevice) return { replaced: null, changed: owned && show(apple) };
-  return { replaced: apple, changed: show(coros) };
+  if (apple && !preferDevice) return { replaced: null, shown: owned ? show(apple) : null };
+  return { replaced: apple, shown: show(coros) };
 }
 
 /**
@@ -536,8 +549,9 @@ function settleRingDay(
  * The goals come from COROS' share of each goal (corosRingGoals). COROS' own copy of each day is kept in
  * connect_rings; activity_summaries shows it where Apple has no rings or the athlete prefers the watch's own data
  * (Settings → My watch), and follows it while the day's values change. Returns the number of days stored and the
- * first of them whose row in activity_summaries changed (null: none did): what derives read from there on is out of
- * date (the stored trophies).
+ * first of them whose rings changed for the stored trophies (trophyRings: a ring closed or opened, the Move ring
+ * doubled, or the athlete's first rings at all; null: none did): the trophies a derive stored are out of date from
+ * there on. New values of a day that close no ring (today's calories growing) leave them as they are.
  */
 export function storeCorosRings(
   db: Db,
@@ -585,6 +599,8 @@ export function storeCorosRings(
     `SELECT active_energy_kcal, active_energy_goal_kcal, exercise_min, exercise_goal_min, replaced FROM connect_rings
      WHERE athlete_id = ? AND provider = 'coros' AND day = ?`,
   );
+  // without any rings the catalog has no ring trophies: the first rings add them
+  const hadRings = !!get(db, 'SELECT 1 FROM activity_summaries WHERE athlete_id = ? LIMIT 1', [athleteId]);
   let changedFrom: string | null = null;
   tx(db, () => {
     rows.forEach((r, i) => {
@@ -599,7 +615,7 @@ export function storeCorosRings(
       const cur = row ? summaryOf(row) : undefined;
       // the row shows COROS' rings when it holds what COROS stored last (or what an earlier version stored)
       const owned = !!cur && (prev ? sameSummary(cur, asSummary(prev)) : legacyCorosRow(cur));
-      const { replaced, changed } = settleRingDay(
+      const { replaced, shown } = settleRingDay(
         st,
         athleteId,
         r.day,
@@ -609,7 +625,7 @@ export function storeCorosRings(
         owned,
         preferDevice,
       );
-      if (changed) changedFrom ??= r.day; // the days ascend
+      if (shown && (!hadRings || trophyRings(shown) !== trophyRings(cur))) changedFrom ??= r.day; // the days ascend
       st.putRing.run(
         athleteId,
         r.day,
