@@ -165,7 +165,8 @@ full rebuild: Import → *Rebuild analysis* (`POST /api/import/rederive`). Notab
   for the local day on which it ends.
 - Discrete types: mean / min / max / n per day (sample mean, so dense workout heart rate weighs in).
 - Streams use the workout's own source when several sources wrote heart rate / steps in the window; HR is not
-  interpolated across gaps > 30 s. GPS distance is scaled to Apple's distance when they differ by ≤ 25 %.
+  interpolated across gaps > 30 s. GPS distance is scaled to Apple's distance when they differ by ≤ 25 % (not for a
+  lift-served sport whose track has an elevation, see *Lift-served sports* above).
 - GPS clean-up (`cleanTrackIndices` in `derive/streams.ts`): fixes outside the workout ±30 s or with a horizontal
   accuracy worse than 65 m are dropped; a jump at an impossible speed for the sport is rejected up to 8 times in a
   row and then taken as a new part of the track (never across a pause). When such a jump follows nothing but one
