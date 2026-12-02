@@ -1,4 +1,4 @@
-import { memo, useEffect, useState } from 'react';
+import { memo, useEffect, useRef, useState } from 'react';
 import { Link, useParams } from 'react-router';
 import { ArrowLeft, CircleCheck, Info, ListOrdered, Trophy } from 'lucide-react';
 import { workoutTitle, type Achievement, type TrophyActivity, type TrophyDetail, type TrophyEntry } from '@cadence/shared';
@@ -27,6 +27,14 @@ export default function TrophyPage() {
   // "Show where you earned it": the entry to scroll to once it is shown
   const [target, setTarget] = useState<number | null>(null);
   const [seeking, setSeeking] = useState(false);
+  // the trophy shown (undefined once the page is left): a jump stops when it changes
+  const showing = useRef(key);
+  useEffect(() => {
+    showing.current = key;
+    return () => {
+      showing.current = undefined;
+    };
+  }, [key]);
 
   useEffect(() => {
     if (target === null || target >= shown) return;
@@ -44,11 +52,14 @@ export default function TrophyPage() {
 
   // the entry that earned the trophy can be many pages down: load the pages up to it, then scroll to it
   const seek = async (index: number) => {
+    const from = key;
     setSeeking(true);
     try {
       let loaded = shown;
       while (loaded <= index) {
         const r = await q.fetchNextPage();
+        // the page was left or shows another trophy (the query follows the address): no more pages, no scrolling
+        if (showing.current !== from) return;
         const ps = r.data?.pages ?? [];
         if (!trophyPagesAgree(ps)) {
           void q.refetch();

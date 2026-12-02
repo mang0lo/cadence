@@ -107,10 +107,15 @@ function WhatsNewNote() {
   const { jobs } = useImportJobs();
   const seen = useSeenSummaryId();
   const job = latestSummaryJob(jobs);
-  // the trophies the What's new card shows: those still earned now
-  const trophies = useWhatsNewTrophies(job && job.id !== seen ? job.stats.summary.highlights : null);
-  if (!job || job.id === seen || job.stats.summary.count === 0) return null;
-  if (!job.finishedAt || Date.now() / 1000 - job.finishedAt > 3 * 86_400) return null;
+  const shown =
+    !!job &&
+    job.id !== seen &&
+    job.stats.summary.count > 0 &&
+    !!job.finishedAt &&
+    Date.now() / 1000 - job.finishedAt <= 3 * 86_400;
+  // the trophies the What's new card shows: those still earned now (loaded only while the note shows)
+  const trophies = useWhatsNewTrophies(shown ? job.stats.summary.highlights : null);
+  if (!shown) return null;
   const s = job.stats.summary;
   const c = summaryCounts(s, trophies);
   const parts = [
