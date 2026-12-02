@@ -10,6 +10,7 @@ import { all, get, openDb, run, type Db } from '../src/db/db';
 import { CorosClient, CorosHttpError, md5Hex } from '../src/features/connect/coros-client';
 import { CorosMobileClient } from '../src/features/connect/coros-mobile';
 import { CorosSync } from '../src/features/connect/coros-sync';
+import { JobManager } from '../src/import/jobs';
 import { resetAthleteData } from '../src/import/reset';
 import { executeJob } from '../src/import/run-job';
 import { buildFit } from './fit-fixture';
@@ -51,6 +52,8 @@ interface FakeDay {
 }
 
 const ymd = (day: string) => Number(day.replace(/-/g, ''));
+const addDays = (day: string, n: number) =>
+  new Date(Date.parse(`${day}T00:00:00Z`) + n * 86400_000).toISOString().slice(0, 10);
 
 /** Undo mobileEncrypt (AES-128-CBC with the appKey, then XOR with it). */
 function decryptMobile(b64: string, appKey: string): string {
@@ -77,6 +80,8 @@ function fakeCoros(activities: FakeActivity[], health: FakeDay[] = []) {
     onDownload: null as null | ((labelId: string) => void),
     /** Files the storage host fails to deliver: HTTP 503, or cut off after 100 bytes. */
     fileFaults: new Map<string, 'unavailable' | 'truncated'>(),
+    /** The COROS app's calendar (rings) of a day (happenDay) where it differs from every other day's. */
+    calendar: new Map<number, Record<string, number>>(),
   };
   const ok = (data: unknown) => new Response(JSON.stringify({ result: '0000', message: 'OK', data }));
   const fail = (result: string, message: string) => new Response(JSON.stringify({ result, message }));
@@ -113,7 +118,14 @@ function fakeCoros(activities: FakeActivity[], health: FakeDay[] = []) {
               ...(t === 4 ? { heartRateData: { avgHeartRate: 70, minHeartRate: 45, maxHeartRate: 160 } } : {}),
               // 18 of 30 active minutes (60 %), calorie goal reached (capped at 100 %)
               ...(t === 12
-                ? { calendarData: { calorie: 450_000, calorieStandardRate: 100, motionTime: 1080, motionTimeStandardRate: 60 } }
+                ? {
+                    calendarData: state.calendar.get(d.happenDay) ?? {
+                      calorie: 450_000,
+                      calorieStandardRate: 100,
+                      motionTime: 1080,
+                      motionTimeStandardRate: 60,
+                    },
+                  }
                 : {}),
               ...(t === 5
                 ? {
@@ -195,7 +207,8 @@ function fakeCoros(activities: FakeActivity[], health: FakeDay[] = []) {
   return { state, fetchImpl };
 }
 
-function setup(activities: FakeActivity[], health: FakeDay[] = []) {
+/** `queue`: a real job manager instead of the recording stand-in. */
+function setup(activities: FakeActivity[], health: FakeDay[] = [], queue?: JobManager) {
   const fake = fakeCoros(activities, health);
   const enqueued: { path: string; files: string[] }[] = [];
   const derives: { workoutIds?: unknown; sinceDay?: unknown; origin?: unknown }[] = [];
@@ -211,7 +224,7 @@ function setup(activities: FakeActivity[], health: FakeDay[] = []) {
   };
   const sync = new CorosSync({
     db,
-    jobs,
+    jobs: queue ?? jobs,
     dataDir: dir,
     client: { fetch: fake.fetchImpl, sleep: async () => {}, minIntervalMs: 0 },
   });
@@ -724,6 +737,83 @@ describe('COROS health sync', () => {
     fake.state.mobileCalls = [];
     await sync.start(1);
     expect(fake.state.mobileCalls).toHaveLength(6);
+  });
+
+  it('rebuilds the stored trophies after a sync that changed the rings, and only then', async () => {
+    const { fake, sync, derives } = setup([], healthDays(today, 10));
+    await sync.connect(1, 'me@example.com', 'secret', 'eu');
+    await sync.start(1);
+    // the Trophies page and the reviews read the trophies a derive stored: a light one (no workouts, no health
+    // records: the sync refreshed those itself) from the first day whose rings changed
+    expect(derives).toEqual([{ origin: 'connect', workoutIds: [], sinceDay: addDays(today, -9), records: false }]);
+    // the same rings again (also on a full sync): nothing to rebuild
+    await sync.start(1);
+    await sync.start(1, true);
+    expect(derives).toHaveLength(1);
+    // the watch brought today's active minutes up to 40 (Exercise closes): a derive from today
+    fake.state.calendar.set(ymd(today), { calorie: 450_000, calorieStandardRate: 100, motionTime: 2400, motionTimeStandardRate: 100 });
+    await sync.start(1);
+    expect(derives.slice(1)).toEqual([{ origin: 'connect', workoutIds: [], sinceDay: today, records: false }]);
+  });
+
+  it('rebuilds nothing for new values of the day as long as no ring closes (auto sync every 3 h)', async () => {
+    const { fake, sync, derives } = setup([], healthDays(today, 3));
+    // today's calories and active minutes as the watch counts them, Move goal 500 kcal, Exercise goal 30 min
+    const day = (kcal: number, min: number) =>
+      fake.state.calendar.set(ymd(today), {
+        calorie: kcal * 1000,
+        calorieStandardRate: Math.min(100, Math.floor(kcal / 5)),
+        motionTime: min * 60,
+        motionTimeStandardRate: Math.min(100, Math.floor((min * 100) / 30)),
+      });
+    day(150, 5);
+    await sync.connect(1, 'me@example.com', 'secret', 'eu');
+    await sync.start(1);
+    expect(derives).toHaveLength(1); // the first rings
+    // the day goes on: more calories and minutes, both rings still open (the trophies see no change)
+    for (const [kcal, min] of [[250, 10], [350, 15], [450, 20]] as const) {
+      day(kcal, min);
+      await sync.start(1);
+    }
+    expect(derives).toHaveLength(1);
+    // the Move ring closes: one rebuild from today; more calories after that change nothing again
+    day(520, 20);
+    await sync.start(1);
+    day(610, 25);
+    await sync.start(1);
+    expect(derives.slice(1)).toEqual([{ origin: 'connect', workoutIds: [], sinceDay: today, records: false }]);
+  });
+
+  it("queues that rebuild behind the sync's own import, or adds it to a rebuild that still waits", async () => {
+    const queue = new JobManager(db, { dbPath: path.join(dir, 'cadence.db'), uploadsDir: path.join(dir, 'uploads') }, 'inline');
+    void queue.close(); // the jobs stay in the queue
+    const activities = [act(1)];
+    const { fake, sync } = setup(activities, healthDays(today, 3), queue);
+    const queued = () =>
+      all<{ kind: string; options: string }>(db, "SELECT kind, options FROM import_jobs WHERE status = 'queued' ORDER BY created_at, rowid").map(
+        (r) => {
+          const o = JSON.parse(r.options) as { files?: string[] };
+          return r.kind === 'import' ? { kind: r.kind, files: names(o.files ?? []) } : { kind: r.kind, ...o };
+        },
+      );
+    await sync.connect(1, 'me@example.com', 'secret', 'eu');
+    // the rebuild of an edited activity still waits: the rings join it (it reads them when it runs)
+    queue.enqueueDerive(1, { origin: 'workout', workoutIds: [7], sinceDay: null, records: false });
+    await sync.start(1);
+    expect(queued()).toEqual([
+      { kind: 'rederive', origin: 'workout', workoutIds: [7], sinceDay: addDays(today, -2), records: false },
+      { kind: 'import', files: ['1001.fit'] },
+    ]);
+    // nothing waits: the rings get a rebuild of their own (today's Exercise ring closed), after the import the sync
+    // queued before them (its derive may have run before the rings were stored)
+    run(db, "UPDATE import_jobs SET status = 'done'");
+    activities.push(act(2));
+    fake.state.calendar.set(ymd(today), { calorie: 450_000, calorieStandardRate: 100, motionTime: 2400, motionTimeStandardRate: 100 });
+    await sync.start(1);
+    expect(queued()).toEqual([
+      { kind: 'import', files: ['1002.fit'] },
+      { kind: 'rederive', origin: 'connect', workoutIds: [], sinceDay: today, records: false },
+    ]);
   });
 
   it('leaves the COROS app API alone when sleep & daily data is switched off', async () => {
