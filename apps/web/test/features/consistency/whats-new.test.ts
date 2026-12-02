@@ -6,7 +6,7 @@
  */
 import { createElement as h } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router';
 import type { Achievement, ImportHighlight, ImportSummary, TrophiesResponse } from '@cadence/shared';
@@ -14,7 +14,7 @@ import WhatsNewTrophies from '@/features/consistency/components/WhatsNewTrophies
 import { messages as consistencyMessages } from '@/features/consistency/messages';
 import { whatsNewTrophies } from '@/features/consistency/whatsNew';
 import { summaryCounts } from '@/features/platform/whatsNewState';
-import { queryClient as appClient } from '@/lib/api';
+import { apiQuery, queryClient as appClient } from '@/lib/api';
 import { I18nProvider } from '@/lib/i18n';
 import { commonMessages } from '@/lib/messages';
 import { SettingsProvider } from '@/lib/settings';
@@ -116,5 +116,31 @@ describe("What's new card", () => {
   it('shows the trophies of the import while the current ones load', () => {
     const html = render(new QueryClient({ defaultOptions: appClient.getDefaultOptions() }));
     expect(links(html)).toEqual([climbed.key, alpine.key]);
+  });
+
+  it('shows the trophies of the import while the current ones load again after it, not the ones from before it', () => {
+    const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
+    // loaded while the import ran (or before it): the trophies it earned were not earned yet
+    const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
+    client.setQueryData(['consistency', 'trophies', { today: todayKey() }], { achievements: before } as TrophiesResponse);
+    // the end of the import reloads every query (useImportJobs)
+    void client.invalidateQueries();
+    const html = render(client);
+    expect(links(html)).toEqual([climbed.key, alpine.key]);
+    expect(html).toContain('2 new trophies');
+  });
+
+  it('shows the trophies of the import when the current ones could not be loaded again', async () => {
+    vi.stubGlobal('fetch', async () => new Response('{}', { status: 409, headers: { 'content-type': 'application/json' } }));
+    try {
+      const client = new QueryClient({ defaultOptions: appClient.getDefaultOptions() });
+      const before = current.map((a) => ({ ...a, earned: false, earnedDay: null, workout: null }));
+      const query = apiQuery<TrophiesResponse>(['consistency', 'trophies'], '/consistency/trophies', { today: todayKey() });
+      client.setQueryData(query.queryKey, { achievements: before } as TrophiesResponse);
+      await expect(client.fetchQuery({ ...query, staleTime: 0 })).rejects.toThrow();
+      expect(links(render(client))).toEqual([climbed.key, alpine.key]);
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
