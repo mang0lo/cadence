@@ -51,6 +51,16 @@ describe('structured job progress', () => {
     expect(derive[0]!.stepId).toBe(steps[0]!.id);
     // outside a derive step there is none
     for (const p of seen.filter((x) => x.step === null)) expect(p.stepId ?? null).toBeNull();
+    // every step as it starts, however quick the ones before it (the web reloads the views of the trophies once a
+    // step after the trophy step runs)
+    expect([...new Set(derive.map((p) => p.stepId))]).toEqual(steps.map((s) => s.id));
+  });
+
+  it('names each derive step after the feature that registers it', () => {
+    // the web tells the steps after the trophy step by these names (pastTrophyStep, import-jobs.test.ts)
+    for (const s of coreDeriveSteps) expect(s.id).toMatch(/^core\./);
+    for (const f of features)
+      for (const s of f.deriveSteps ?? []) expect(s.id.startsWith(`${f.name}.`), `${f.name}: ${s.id}`).toBe(true);
   });
 
   it('shows the step id of a running job', async () => {

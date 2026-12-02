@@ -345,6 +345,8 @@ describe('trophies stored by a running job', () => {
     expect(trophiesStoredSince(undefined, [at('maps.geometry')])).toEqual([]);
     // the job's end reloads everything (finishedSince)
     expect(trophiesStoredSince([at('core.workouts')], [job('done', { id: 'r', stepId: 'maps.geometry' })])).toEqual([]);
+    expect(trophiesStoredSince([at('core.workouts')], [at('maps.geometry', { status: 'cancelled' })])).toEqual([]);
+    expect(pastTrophyStep(at('maps.geometry', { phase: 'finalize' }))).toBe(false);
     // a step this version does not know: the job's end shows the trophies
     expect(pastTrophyStep(at('maps.something-new'))).toBe(false);
   });
