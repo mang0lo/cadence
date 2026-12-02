@@ -1,10 +1,13 @@
 import { all, get, prepare, run, tx, type Db } from '../../db/db';
 import { recomputeDailyMetrics, refreshTypeStats } from '../../derive/daily';
 import type { Aggregation } from '../../import/hk';
+import { ChangeScope, notePending } from '../../import/scope';
 import { fnv1a } from '../../lib/hash';
 import { dayString, parseDay } from '../../lib/time';
 import { getSettings } from '../../core/settings';
 import { preferred } from '../../core/sources';
+import { closed } from '../consistency/achievements';
+import { ringFractions } from '../consistency/data';
 import { rebuildSleepNights } from '../health/sleep';
 import { MOBILE_DATA, type MobileDay } from './coros-mobile';
 
@@ -353,6 +356,8 @@ export interface MobileSyncResult {
   days: number;
   nights: number;
   earliest: string | null;
+  /** First day whose rings changed for the stored trophies (storeCorosRings), null when none did. */
+  ringsFrom: string | null;
 }
 
 /**
@@ -389,11 +394,11 @@ export async function syncCorosMobile(
     if (!opts.sinceDay && emptyRun >= 2) break;
     end = addDaysStr(start, -1);
   }
-  storeCorosRings(db, athleteId, calendar);
+  const rings = storeCorosRings(db, athleteId, calendar);
   const from = opts.sinceDay ? (earliest ?? opts.sinceDay) : null;
   refreshCorosMetrics(db, athleteId, from);
   rebuildSleepNights(db, athleteId, from);
-  return { days, nights, earliest };
+  return { days, nights, earliest, ringsFrom: rings.changedFrom };
 }
 
 /** Columns of an activity_summaries row (Apple's rings; COROS fills Move and Exercise only). */
@@ -447,6 +452,16 @@ const parseSummary = (json: string | null): Summary | null => {
 };
 const summaryOf = (row: Record<string, unknown>): Summary =>
   Object.fromEntries(SUMMARY_COLUMNS.map((c) => [c, typeof row[c] === 'number' ? row[c] : null])) as Summary;
+/**
+ * What the stored trophies read from a day's rings (consistency.achievements): which rings are closed and whether the
+ * Move ring is doubled ("closed" once more). A day without rings counts as open. New values that keep it change no
+ * trophy.
+ */
+const trophyRings = (s: Summary | undefined): string => {
+  const f = s ? ringFractions({ day: '', ...s }) : { move: null, exercise: null, stand: null };
+  const doubled = f.move !== null && closed(f.move - 1);
+  return [doubled ? 2 : closed(f.move) ? 1 : 0, closed(f.exercise) ? 1 : 0, closed(f.stand) ? 1 : 0].join('');
+};
 
 /** COROS sets goals in steps: calories in 10 kcal, active time in 5 min. Shares below `minValue` are too rough. */
 const KCAL_GOAL = { step: 10, minValue: 20 };
@@ -507,7 +522,8 @@ function ringStatements(db: Db) {
 /**
  * Bring one day of activity_summaries in line with the preferred source: COROS' rings where the watch is preferred
  * or Apple has none, else Apple's. `owned`: the row shows COROS' rings right now. Returns the Apple row the COROS
- * rings replace (kept in connect_rings.replaced, so preferring Apple again restores it).
+ * rings replace (kept in connect_rings.replaced, so preferring Apple again restores it) and the rings it wrote to the
+ * row (null: the row stays as it was).
  */
 function settleRingDay(
   st: ReturnType<typeof ringStatements>,
@@ -518,23 +534,32 @@ function settleRingDay(
   cur: Summary | undefined,
   owned: boolean,
   preferDevice: boolean,
-): Summary | null {
+): { replaced: Summary | null; shown: Summary | null } {
   const apple = owned ? replaced : (cur ?? null);
-  if (apple && !preferDevice) {
-    if (owned) st.putSummary.run(athleteId, day, ...SUMMARY_COLUMNS.map((c) => apple[c]));
-    return null;
-  }
-  if (!cur || !sameSummary(cur, coros)) st.putSummary.run(athleteId, day, ...SUMMARY_COLUMNS.map((c) => coros[c]));
-  return apple;
+  const show = (s: Summary) => {
+    if (cur && sameSummary(cur, s)) return null;
+    st.putSummary.run(athleteId, day, ...SUMMARY_COLUMNS.map((c) => s[c]));
+    return s;
+  };
+  if (apple && !preferDevice) return { replaced: null, shown: owned ? show(apple) : null };
+  return { replaced: apple, shown: show(coros) };
 }
 
 /**
  * The COROS app's daily goals as activity rings: calories → Move, active time → Exercise (COROS has no Stand ring).
  * The goals come from COROS' share of each goal (corosRingGoals). COROS' own copy of each day is kept in
  * connect_rings; activity_summaries shows it where Apple has no rings or the athlete prefers the watch's own data
- * (Settings → My watch), and follows it while the day's values change. Returns the number of days stored.
+ * (Settings → My watch), and follows it while the day's values change. Returns the number of days stored and the
+ * first of them whose rings changed for the stored trophies (trophyRings: a ring closed or opened, the Move ring
+ * doubled, or the athlete's first rings at all; null: none did): the trophies a derive stored are out of date from
+ * there on, which is noted in the pending changes as well. New values of a day that close no ring (today's calories
+ * growing) leave them as they are.
  */
-export function storeCorosRings(db: Db, athleteId: number, days: MobileDay[]): number {
+export function storeCorosRings(
+  db: Db,
+  athleteId: number,
+  days: MobileDay[],
+): { days: number; changedFrom: string | null } {
   const preferDevice = preferred(getSettings(db, athleteId), 'heart') === 'device';
   const byDay = new Map<string, NonNullable<MobileDay['calendarData']>>();
   for (const d of days) {
@@ -551,7 +576,7 @@ export function storeCorosRings(db: Db, athleteId: number, days: MobileDay[]): n
     }))
     .filter((r) => r.kcal || r.min)
     .sort((a, b) => a.day.localeCompare(b.day));
-  if (!rows.length) return 0;
+  if (!rows.length) return { days: 0, changedFrom: null };
   // the goals in effect before these days (stored by an earlier sync)
   const seed = (column: 'active_energy_goal_kcal' | 'exercise_goal_min') =>
     get<{ g: number }>(
@@ -576,6 +601,9 @@ export function storeCorosRings(db: Db, athleteId: number, days: MobileDay[]): n
     `SELECT active_energy_kcal, active_energy_goal_kcal, exercise_min, exercise_goal_min, replaced FROM connect_rings
      WHERE athlete_id = ? AND provider = 'coros' AND day = ?`,
   );
+  // without any rings the catalog has no ring trophies: the first rings add them
+  const hadRings = !!get(db, 'SELECT 1 FROM activity_summaries WHERE athlete_id = ? LIMIT 1', [athleteId]);
+  let changedFrom: string | null = null;
   tx(db, () => {
     rows.forEach((r, i) => {
       const ring: CorosRing = {
@@ -589,7 +617,7 @@ export function storeCorosRings(db: Db, athleteId: number, days: MobileDay[]): n
       const cur = row ? summaryOf(row) : undefined;
       // the row shows COROS' rings when it holds what COROS stored last (or what an earlier version stored)
       const owned = !!cur && (prev ? sameSummary(cur, asSummary(prev)) : legacyCorosRow(cur));
-      const replaced = settleRingDay(
+      const { replaced, shown } = settleRingDay(
         st,
         athleteId,
         r.day,
@@ -599,6 +627,7 @@ export function storeCorosRings(db: Db, athleteId: number, days: MobileDay[]): n
         owned,
         preferDevice,
       );
+      if (shown && (!hadRings || trophyRings(shown) !== trophyRings(cur))) changedFrom ??= r.day; // the days ascend
       st.putRing.run(
         athleteId,
         r.day,
@@ -609,8 +638,14 @@ export function storeCorosRings(db: Db, athleteId: number, days: MobileDay[]): n
         replaced ? JSON.stringify(replaced) : null,
       );
     });
+    // pending with the rings (scope.ts): when the sync cannot queue its derive (the app quit), the next start does
+    if (changedFrom) {
+      const scope = new ChangeScope();
+      scope.noteSinceDay(changedFrom);
+      notePending(db, athleteId, scope);
+    }
   });
-  return rows.length;
+  return { days: rows.length, changedFrom };
 }
 
 /**
@@ -644,7 +679,7 @@ export function reconcileCorosRings(db: Db, athleteId: number): void {
       const cur = r.has
         ? (Object.fromEntries(SUMMARY_COLUMNS.map((c) => [c, (r[`a_${c}`] as number | null) ?? null])) as Summary)
         : undefined;
-      const replaced = settleRingDay(
+      const { replaced } = settleRingDay(
         st,
         athleteId,
         r.day,

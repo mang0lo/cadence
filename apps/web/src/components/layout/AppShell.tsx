@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useRef, useState, type DragEvent } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigation, useNavigationType } from 'react-router';
 import { ArrowUpDown, ChevronDown, ChevronUp, GripVertical, Menu, Moon, Sparkles, Sun, Watch, X } from 'lucide-react';
+import { useWhatsNewTrophies } from '@/features/consistency/whatsNew';
 import { featureModules } from '@/features/registry';
 import type { NavGroup, NavItem } from '@/features/types';
-import { useImportJobs } from '@/features/platform/useImportJobs';
+import { jobEndSeenAt, useImportJobs } from '@/features/platform/useImportJobs';
 import { jobPhaseLabel, jobStepLabel } from '@/features/platform/importJobs';
 import {
   latestSummaryJob,
@@ -106,10 +107,17 @@ function WhatsNewNote() {
   const { jobs } = useImportJobs();
   const seen = useSeenSummaryId();
   const job = latestSummaryJob(jobs);
-  if (!job || job.id === seen || job.stats.summary.count === 0) return null;
-  if (!job.finishedAt || Date.now() / 1000 - job.finishedAt > 3 * 86_400) return null;
+  const shown =
+    !!job &&
+    job.id !== seen &&
+    job.stats.summary.count > 0 &&
+    !!job.finishedAt &&
+    Date.now() / 1000 - job.finishedAt <= 3 * 86_400;
+  // the trophies the What's new card shows: those still earned now (loaded only while the note shows)
+  const trophies = useWhatsNewTrophies(shown ? job.stats.summary.highlights : null, shown ? jobEndSeenAt(job.id) : 0);
+  if (!shown) return null;
   const s = job.stats.summary;
-  const c = summaryCounts(s);
+  const c = summaryCounts(s, trophies);
   const parts = [
     t(s.initial ? 'platform.whatsNew.initial' : 'platform.whatsNew.activities', { count: s.count }),
     c.records ? t('platform.whatsNew.records', { count: c.records }) : null,

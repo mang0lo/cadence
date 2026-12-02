@@ -16,9 +16,9 @@ import { placeNameAt } from '../lib/places';
 
 /** Columns of `workouts` needed for WorkoutSummary. */
 export const SUMMARY_COLS = `id, name, sport, activity_type, start_ts, end_ts, tz_min, duration_s, moving_s, distance_m,
-  energy_kcal, elevation_gain_m, avg_hr, max_hr, avg_speed, effort, effort_estimated, indoor, has_route, polyline,
-  source_name, notes, hidden, duplicate_of, start_lat, start_lon, end_lat, end_lon, place, place_end,
-  countries, hard_reps, hr_zones, temperature_c, humidity_pct`;
+  energy_kcal, elevation_gain_m, elevation_loss_m, avg_hr, max_hr, avg_speed, effort, effort_estimated, indoor,
+  has_route, polyline, source_name, notes, hidden, duplicate_of, start_lat, start_lon, end_lat, end_lon, place,
+  place_end, countries, hard_reps, hr_zones, temperature_c, humidity_pct`;
 
 export interface WorkoutRow {
   id: number;
@@ -33,6 +33,7 @@ export interface WorkoutRow {
   distance_m: number | null;
   energy_kcal: number | null;
   elevation_gain_m: number | null;
+  elevation_loss_m: number | null;
   avg_hr: number | null;
   max_hr: number | null;
   avg_speed: number | null;
@@ -133,6 +134,7 @@ export function toSummary(r: WorkoutRow): WorkoutSummary {
     distanceM: r.distance_m,
     energyKcal: r.energy_kcal,
     elevationGainM: r.elevation_gain_m,
+    elevationLossM: r.elevation_loss_m,
     avgHr: r.avg_hr,
     maxHr: r.max_hr,
     avgSpeed: r.avg_speed,

@@ -125,10 +125,14 @@ export async function executeJob(
     if (p) phaseStart.set(p, now);
   };
   let lastDerive = 0;
+  let lastStepId: string | null = null;
   const deriveProgress = (base: number, share: number) => (f: number, step: DeriveStepRef, message?: string) => {
     const now = Date.now();
-    if (now - lastDerive < 200 && f < 1) return;
+    // at most 5 reports a second, but always the first of a step: the job names the step that runs (the web reloads
+    // the views of the trophies once a step after the trophy step runs)
+    if (now - lastDerive < 200 && f < 1 && step.id === lastStepId) return;
     lastDerive = now;
+    lastStepId = step.id;
     hooks.progress({
       phase: 'derive',
       progress: base + share * f,

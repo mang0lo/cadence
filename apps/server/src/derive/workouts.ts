@@ -2,6 +2,7 @@ import {
   BEST_EFFORTS,
   BEST_EFFORT_SPORTS,
   M_PER_MI,
+  liftServed,
   sportInfo,
   type WorkoutStatistic,
 } from '@cadence/shared';
@@ -268,6 +269,9 @@ export function deriveWorkout(db: Db, cache: DeriveCache, athleteId: number, id:
   });
 
   // --- metrics ---
+  // Lift-served sports (alpine skiing, snowboarding): lift rides are neither climbing, moving time nor distance (see
+  // buildStreams); the distance is the runs' and the recorded ascent, which counts the rides, is not used.
+  const lifted = liftServed(w.sport);
   let distance = summary.distanceM;
   let movingS: number | null = null;
   let maxSpeed: number | null = null;
@@ -294,14 +298,15 @@ export function deriveWorkout(db: Db, cache: DeriveCache, athleteId: number, id:
     const n = built.t.length;
     if (built.dist) {
       const streamDist = built.dist[n - 1]!;
-      if (distance === null && streamDist > 0) distance = streamDist;
+      // a lift-served sport: the runs' distance when its lift rides could be found (in a track with an elevation)
+      if ((distance === null || (lifted && built.gps && built.ele)) && streamDist > 0) distance = streamDist;
     }
     if (built.dist || built.gps) {
       movingS = movingTime(built.t, built.moving);
       if (built.speed) maxSpeed = robustMaxSpeed(built.speed, built.moving, maxPlausibleSpeed(w.sport));
     }
     if (built.ele) {
-      const gl = elevationGainLoss(built.ele, 2, 5, built.breaks);
+      const gl = elevationGainLoss(built.ele, 2, 5, built.breaks, built.lifts);
       gain = gl.gain;
       loss = gl.loss;
     }
@@ -352,13 +357,14 @@ export function deriveWorkout(db: Db, cache: DeriveCache, athleteId: number, id:
   if (cadence === null && footSport && stepCount && movingS > 0) cadence = stepCount / (movingS / 60);
   else if (cadence === null && built?.cadence) cadence = streamCadence(built, footSport, isRide);
   const avgSpeed = distance && movingS > 0 ? distance / movingS : null;
-  if (gainMeta && gainMeta.unit === 'm') gain = gainMeta.value;
-  if (lossMeta && lossMeta.unit === 'm') loss = lossMeta.value;
+  if (gainMeta && gainMeta.unit === 'm' && !lifted) gain = gainMeta.value;
+  if (lossMeta && lossMeta.unit === 'm' && !(lifted && built?.ele)) loss = lossMeta.value;
 
   // --- splits & best efforts ---
+  // (no km splits for a ski day: they would mix runs and lift rides; its runs, in the activity analysis, take their place)
   const splitRows: { unit: string; rows: ReturnType<typeof computeSplits> }[] = [];
   let efforts: ReturnType<typeof bestEfforts> = [];
-  if (built?.dist && distance && distance >= 100) {
+  if (built?.dist && distance && distance >= 100 && !lifted) {
     const opts = { ele: built.ele, hr: built.hr, moving: built.moving };
     splitRows.push({ unit: 'km', rows: computeSplits(built.t, built.dist, 1000, opts) });
     splitRows.push({ unit: 'mi', rows: computeSplits(built.t, built.dist, M_PER_MI, opts) });

@@ -5,7 +5,10 @@ import {
   M_PER_KM,
   M_PER_MI,
   goalMetricsFor,
+  liftServed,
   reviewKeyOf,
+  type Achievement,
+  type AchievementKind,
   type CalendarDay,
   type GoalInput,
   type GoalMetric,
@@ -13,7 +16,10 @@ import {
   type GoalWithProgress,
   type PeriodDay,
   type PeriodReview,
+  type PeriodWorkout,
   type ReviewPeriod,
+  type TrophyDetail,
+  type TrophyEntry,
   type YearReview,
 } from '@cadence/shared';
 import type { Formatter } from '@/lib/format';
@@ -407,10 +413,139 @@ export function shownReviewDays(r: Pick<PeriodReview, 'period' | 'days'>): Perio
 }
 
 /**
+ * The elevation of an activity in the day list: the descent of a lift-served sport (its lift rides are no climbing, as
+ * on its activity card), else the gain; null when there is none.
+ */
+export function reviewElevation(fmt: Formatter, w: Pick<PeriodWorkout, 'sport' | 'elevationGainM' | 'elevationLossM'>): string | null {
+  if (liftServed(w.sport)) return w.elevationLossM ? `↘ ${fmt.elevation(w.elevationLossM)}` : null;
+  return w.elevationGainM ? `↗ ${fmt.elevation(w.elevationGainM)}` : null;
+}
+
+/**
  * The period to show when the page switches between week and month: the month of the week's fourth day, the week of
  * the month's last day — neither later than the data (`asOf`), so the period has started.
  */
 export function switchedReviewKey(r: Pick<PeriodReview, 'period' | 'start' | 'end' | 'asOf' | 'weekStart'>, to: ReviewPeriod): string {
   const day = r.period === 'week' ? addDays(r.start, 3) : r.end;
   return reviewKeyOf(to, day < r.asOf ? day : r.asOf, r.weekStart);
+}
+
+// ---------------------------------------------------------------------------
+// Trophy page: what counts for a trophy
+// ---------------------------------------------------------------------------
+
+/** Page of a trophy: what counts for it. */
+export const trophyPath = (key: string): string => `/trophies/${encodeURIComponent(key)}`;
+
+/** Entries per page of a trophy's list. */
+export const TROPHY_PAGE = 50;
+
+/** Offset of the next page of a trophy's list; undefined once everything is loaded. */
+export function nextTrophyOffset(last: Pick<TrophyDetail, 'offset' | 'items' | 'total'>): number | undefined {
+  const next = last.offset + last.items.length;
+  return last.items.length > 0 && next < last.total ? next : undefined;
+}
+
+/** How many entries the next page of a trophy's list adds ("Show N more"), from the last loaded page. */
+export function trophyMoreCount(last: Pick<TrophyDetail, 'offset' | 'items' | 'total'>): number {
+  return Math.max(0, Math.min(TROPHY_PAGE, last.total - (last.offset + last.items.length)));
+}
+
+/**
+ * Whether the loaded pages of a trophy's list belong to the same list (TrophyDetail.fingerprint). Each page is computed
+ * from the history at the time it was loaded, so an import, a hidden activity or the recompute after an update between
+ * two "Show more" can shift the list under the offsets (an entry twice or never) or change its values; then the pages
+ * are loaded again.
+ */
+export function trophyPagesAgree(pages: Pick<TrophyDetail, 'fingerprint'>[]): boolean {
+  return pages.every((p) => p.fingerprint === pages[0]!.fingerprint);
+}
+
+/**
+ * The loaded pages of a trophy's list that agree with the first one (trophyPagesAgree), the same object when all do. A
+ * reload loads the pages shown again one after another, each from the history at its time: after a change between two
+ * of them (a batch of a running job) the later ones belong to another list and are dropped; "Show more" loads them
+ * again and checks them.
+ */
+export function agreeingTrophyPages<P extends Pick<TrophyDetail, 'fingerprint'>, Q>(data: {
+  pages: P[];
+  pageParams: Q[];
+}): { pages: P[]; pageParams: Q[] } {
+  const first = data.pages[0];
+  const n = first ? data.pages.findIndex((p) => !trophyPagesAgree([first, p])) : -1;
+  return n < 0 ? data : { pages: data.pages.slice(0, n), pageParams: data.pageParams.slice(0, n) };
+}
+
+type TrophyList = Pick<TrophyDetail, 'unit' | 'basis'> & { achievement: Pick<Achievement, 'sport'> };
+
+/** The trophy's sport for the texts of its list ('' for trophies of every sport). */
+const trophySport = (d: TrophyList, lang: Lang): string => (d.achievement.sport ? sportLabel(d.achievement.sport, lang) : '');
+
+/**
+ * Heading of a trophy's list: what the entries are and why they are listed. The best attempt at a distance in one go
+ * is the longest activity of the trophy's sport, so the heading names it.
+ */
+export function trophyListTitle(t: TFunction, lang: Lang, d: TrophyList & Pick<TrophyDetail, 'total' | 'run'>): string {
+  switch (d.basis) {
+    case 'counted':
+      return t(`consistency.trophy.list.counted.${d.unit}`, { count: d.total });
+    case 'qualifying':
+      return t(`consistency.trophy.list.qualifying.${d.unit}`, { count: d.total });
+    case 'best':
+      return t(`consistency.trophy.list.best.${d.unit}`, { sport: trophySport(d, lang) });
+    case 'earned_run':
+      return t(`consistency.trophy.list.earnedRun.${d.unit}`, { count: d.run?.length ?? d.total });
+    case 'best_run':
+      return t(`consistency.trophy.list.bestRun.${d.unit}`, { count: d.run?.length ?? 0 });
+  }
+}
+
+/** What an empty list of a trophy says: nothing counts yet, no streak yet, or no activity of its sport with a distance. */
+export function trophyEmptyText(t: TFunction, lang: Lang, d: TrophyList): string {
+  switch (d.basis) {
+    case 'counted':
+      return t('consistency.trophy.empty.counted');
+    case 'qualifying':
+    case 'best':
+      return t(`consistency.trophy.empty.best.${d.unit}`, { sport: trophySport(d, lang) });
+    case 'earned_run':
+    case 'best_run':
+      return t('consistency.trophy.empty.run');
+  }
+}
+
+/**
+ * What makes an entry count, shown beside it: the start time (early bird, night owl; in the activity's own time zone),
+ * the distance or climbing, the new sport (all-rounder), the share of the ring's goal; null where the entry itself is it.
+ */
+export function trophyEntryValue(kind: AchievementKind, e: TrophyEntry, fmt: Formatter, lang: Lang): string | null {
+  const a = e.activities[0];
+  switch (kind) {
+    case 'early_bird':
+    case 'night_owl':
+      return a ? fmt.time(a.startTs, a.tzMin) : null;
+    case 'variety':
+      return a ? sportLabel(a.sport, lang) : null;
+    case 'sport_distance':
+    case 'longest':
+    case 'triathlon':
+      return e.value !== null ? fmt.distance(e.value) : null;
+    case 'elevation':
+      return e.value !== null ? fmt.elevation(e.value) : null;
+    case 'move_streak':
+    case 'exercise_streak':
+    case 'stand_streak':
+    case 'double_move':
+      return e.value !== null ? fmt.pct(e.value) : null;
+    default:
+      return null;
+  }
+}
+
+/** The running total of a sum beside an entry (distance or climbing so far, rounded down); null for the other kinds. */
+export function trophyEntryTotal(kind: AchievementKind, e: TrophyEntry, fmt: Formatter): string | null {
+  if (e.total === null) return null;
+  if (kind === 'sport_distance') return classicDistance(fmt, e.total, 'down');
+  if (kind === 'elevation') return goalElevation(fmt, e.total, 'down');
+  return null;
 }

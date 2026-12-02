@@ -17,6 +17,11 @@ export interface SportInfo {
   speedMode: SpeedMode;
   /** lucide-react icon name used by the UI. */
   icon: string;
+  /**
+   * Lift-served (alpine skiing, snowboarding): lift rides found in the track (WorkoutStreams.lifts) are neither
+   * climbing, moving time nor distance, and the activity shows its descent. Not for human-powered snow sports.
+   */
+  lifts?: true;
 }
 
 const s = (
@@ -28,6 +33,7 @@ const s = (
   speedMode: SpeedMode,
   icon: string,
 ): SportInfo => ({ key, label: { en, de }, group, distance, speedMode, icon });
+const lifted = (x: SportInfo): SportInfo => ({ ...x, lifts: true });
 
 export const SPORTS: Record<string, SportInfo> = Object.fromEntries(
   [
@@ -45,9 +51,9 @@ export const SPORTS: Record<string, SportInfo> = Object.fromEntries(
     s('water_fitness', 'Water Fitness', 'Wasserfitness', 'water', false, 'none', 'Waves'),
     s('water_sports', 'Water Sports', 'Wassersport', 'water', false, 'none', 'Waves'),
     s('diving', 'Diving', 'Tauchen', 'water', false, 'none', 'Waves'),
-    s('alpine_ski', 'Alpine Ski', 'Ski Alpin', 'winter', true, 'speed', 'MountainSnow'),
+    lifted(s('alpine_ski', 'Alpine Ski', 'Ski Alpin', 'winter', true, 'speed', 'MountainSnow')),
     s('nordic_ski', 'Nordic Ski', 'Langlauf', 'winter', true, 'speed', 'MountainSnow'),
-    s('snowboard', 'Snowboard', 'Snowboard', 'winter', true, 'speed', 'MountainSnow'),
+    lifted(s('snowboard', 'Snowboard', 'Snowboard', 'winter', true, 'speed', 'MountainSnow')),
     s('snow_sports', 'Snow Sports', 'Wintersport', 'winter', false, 'none', 'Snowflake'),
     s('skate', 'Skate', 'Skaten', 'winter', true, 'speed', 'Snowflake'),
     s('elliptical', 'Elliptical', 'Crosstrainer', 'gym', false, 'none', 'Activity'),
@@ -218,6 +224,16 @@ export function isSport(key: string): boolean {
 export function sportInfo(key: string): SportInfo {
   return isSport(key) ? SPORTS[key]! : SPORTS.other!;
 }
+
+/** Whether a sport is lift-served (SportInfo.lifts); false for keys that are no sport. */
+export function liftServed(sport: string): boolean {
+  return sportInfo(sport).lifts === true;
+}
+
+/** Keys of the lift-served sports (for SQL: their activities show the descent instead of the elevation gain). */
+export const LIFT_SPORTS: readonly string[] = Object.values(SPORTS)
+  .filter((x) => x.lifts)
+  .map((x) => x.key);
 
 /** Sports for which GPS best efforts (fastest 1k, 5k, …) are computed. */
 export const BEST_EFFORT_SPORTS = ['run', 'ride', 'walk', 'hike', 'swim', 'row', 'nordic_ski'] as const;

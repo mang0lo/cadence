@@ -3,6 +3,61 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
+## [1.2.0] – 2026-12-02
+
+Cadence 1.2: click a trophy to see everything that counts for it, and ski days without the lift rides — they no longer
+count as climbing, distance or moving time, and a ski day shows its descent and its runs instead. Plus fixes for the
+climbing of a selected section, triathlon trophies, the trophies while Cadence recomputes after an update, *What's new*
+and COROS ring days.
+
+### Install
+
+- **Mac app**: `Cadence-1.2.0.dmg` below (macOS 14+, Apple silicon; not notarized: **System Settings → Privacy &
+  Security → Open Anyway**).
+- **Linux**: `Cadence-1.2.0-linux-x86_64.AppImage` or the `.deb` below; `./install.sh path/to/Cadence.AppImage` (from
+  the repository) adds it to your launcher.
+- **Windows**: the `Cadence-Setup-1.2.0-win-x64.exe` installer or the portable `Cadence-1.2.0-win-x64-portable.exe`
+  below.
+- **Server**: `ghcr.io/mang0lo/cadence:v1.2.0` (also `:latest`).
+- After the update Cadence recomputes every activity once in the background (progress on the Import page), so ski days
+  leave out their lift rides. Nothing else is needed from you: your data, goals and settings stay.
+
+### Added
+
+- **What counts for a trophy**: click a trophy (on the Trophies page, in *What's new* and in the week, month and year
+  reviews) to see everything that counts for it, from the same rules as the trophy itself: the activities with their
+  start time, distance or climbing and the running total, the activities or triathlon days that reach a distance (or
+  your best attempt so far), the days or weeks of a streak, the weekends, perfect weeks and ring days and the completed
+  challenges. What earned the trophy is highlighted, and *Show where you earned it* jumps to it; hidden activities and
+  duplicates never count.
+
+### Fixed
+
+- **Alpine skiing and snowboarding**: lift rides no longer count as climbing, moving time or distance. Cadence finds
+  them in the track (a ride climbs faster than a person does) and leaves them out of the activity and of every total
+  built from it: elevation goals, trophies, challenges, Progress and the reviews. A ski day shows its descent instead
+  of the elevation gain (on its card, in the list, in the week and month review and as *Most descent* among the
+  records' highlights) and a *Runs & lifts* card (runs, lift rides, descent, time on lifts, biggest and longest run);
+  climbs only show where it went up on foot, as on a ski tour. Its distance, moving time and speed are the runs', and a
+  segment cannot span a lift ride. It gets no km splits, aerobic decoupling or efficiency any more. Where a ski day's
+  track has no elevation (or there is no track), its lift rides cannot be found or left out of its distance and moving
+  time, it counts no climbing (the recorded ascent includes them) and it has no *Runs & lifts* card. Cross-country
+  skiing is unchanged. After the update Cadence recomputes every activity once in the background.
+- **Activity page**: the climbing of a selected section is counted like the elevation gain Cadence computes from the
+  track (smoothed), so altimeter noise is no climbing. Where the watch recorded the ascent, the activity's own
+  elevation gain is that one, so the two can differ.
+- **Triathlon trophies**: the activity that earned one is the first of the triathlon's legs (the day's longest swim,
+  ride and run), no longer a shorter swim, ride or run before it (such as a warm-up).
+- **Trophies after an update**: while Cadence recomputes your activities in the background after an update, the Trophies
+  page, the reviews and a trophy's own page show every trophy as far as the recompute has come when you open them, and
+  a trophy that only the recomputed values reach is never marked as new or announced in *What's new* — also when you
+  looked at your trophies or a review meanwhile, or cancelled the recomputation and imported afterwards.
+- **What's new** shows only the trophies of the last import that you still have, and the sidebar note counts the same
+  ones: after the recompute for lift rides, a climbing trophy reached only on lifts is no longer announced.
+- **COROS**: when a sync brings ring days that close a ring (or open one again), the Trophies page and the week, month
+  and year reviews follow right after the sync instead of after the next import, so a ring streak completed on a rest
+  day shows as earned and new at once. Such a sync adds a short *Rebuild analysis* entry to the import history.
+
 ## [1.1.0] – 2026-11-28
 
 Cadence 1.1: a sleep score with sleep debt and tonight's sleep need, readiness and recovery around every activity, a

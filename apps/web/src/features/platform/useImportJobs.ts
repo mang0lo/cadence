@@ -1,7 +1,16 @@
 import { useQuery, type QueryFunctionContext } from '@tanstack/react-query';
 import type { ImportJob } from '@cadence/shared';
 import { api } from '@/lib/api';
-import { currentJob, finishedSince, isActive, loadJobs, waitingJobs, wantsFullList, type JobsIo } from './importJobs';
+import {
+  currentJob,
+  finishedSince,
+  isActive,
+  loadJobs,
+  trophiesStoredSince,
+  waitingJobs,
+  wantsFullList,
+  type JobsIo,
+} from './importJobs';
 
 export { isActive } from './importJobs';
 
@@ -18,10 +27,22 @@ const io: JobsIo = {
   get: (id) => api.get<ImportJob>(`/import/jobs/${encodeURIComponent(id)}`),
 };
 let lastFullList = 0;
+/** When this tab saw each job end (Date.now()); a job that ended before the app loaded is not in it. */
+const endSeen = new Map<string, number>();
+
+/**
+ * When this tab saw a job end (`Date.now()`), 0 when it ended before the app loaded. Data cached before that moment
+ * can be from before the job's changes (What's new compares the import's trophies with the current ones).
+ */
+export function jobEndSeenAt(id: string): number {
+  return endSeen.get(id) ?? 0;
+}
 
 /**
  * Runs once per fetch, however many components show the jobs: when a job finished since the last fetch, every other
- * query is invalidated, so all pages show the new data.
+ * query is invalidated, so all pages show the new data. When a running job stored its trophies, the consistency
+ * feature's queries are: its views of them (the Trophies page, a trophy's list, the reviews) agree from then on, not
+ * only from the job's end, which waits for the steps after it.
  */
 async function fetchJobs({ client, queryKey }: QueryFunctionContext): Promise<ImportJob[]> {
   const query = client.getQueryCache().find({ queryKey, exact: true });
@@ -29,8 +50,13 @@ async function fetchJobs({ client, queryKey }: QueryFunctionContext): Promise<Im
   const full = wantsFullList(prev, !!query?.state.isInvalidated, Date.now() - lastFullList, FULL_LIST_MS);
   const res = await loadJobs(prev, io, full);
   if (res.full) lastFullList = Date.now();
-  if (finishedSince(prev, res.jobs).length) {
+  const ended = finishedSince(prev, res.jobs);
+  if (ended.length) {
+    const now = Date.now();
+    for (const j of ended) endSeen.set(j.id, now);
     void client.invalidateQueries({ predicate: (q) => q.queryKey[1] !== 'import-jobs' });
+  } else if (trophiesStoredSince(prev, res.jobs).length) {
+    void client.invalidateQueries({ queryKey: ['consistency'] });
   }
   return res.jobs;
 }

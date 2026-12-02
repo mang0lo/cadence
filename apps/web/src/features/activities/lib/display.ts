@@ -1,4 +1,12 @@
-import { BEST_EFFORTS, sportInfo, type WorkoutSummary } from '@cadence/shared';
+import {
+  BEST_EFFORTS,
+  liftServed,
+  sportInfo,
+  type ActivityLiftRide,
+  type ActivitySkiRun,
+  type ActivitySnow,
+  type WorkoutSummary,
+} from '@cadence/shared';
 import { speedChartValue, speedFormat, speedLabel, type Formatter } from '@/lib/format';
 import type { Lang, TFunction } from '@/lib/i18n';
 import { dayKey, diffDays, startOfWeek, todayKey, weekday } from '@/lib/time';
@@ -126,6 +134,26 @@ export function shownGain(w: Pick<WorkoutSummary, 'hasRoute' | 'elevationGainM'>
   return g !== null && (w.hasRoute || g > 0) ? g : null;
 }
 
+/**
+ * The elevation a workout shows (cards, list rows, the share image, the comparison): for lift-served sports the
+ * descent — their lift rides are no climbing, so the gain says little about a ski day — else the gain (shownGain).
+ * Null when unknown, and without a route when it is zero.
+ */
+export function shownElevation(
+  w: Pick<WorkoutSummary, 'sport' | 'hasRoute' | 'elevationGainM' | 'elevationLossM'>,
+): { descent: boolean; value: number } | null {
+  if (!liftServed(w.sport)) {
+    const g = shownGain(w);
+    return g === null ? null : { descent: false, value: g };
+  }
+  const d = w.elevationLossM ?? null;
+  return d !== null && (w.hasRoute || d > 0) ? { descent: true, value: d } : null;
+}
+
+/** Label of the elevation shownElevation gives. */
+export const elevationLabel = (e: { descent: boolean }, t: TFunction) =>
+  e.descent ? t('activities.stats.descent') : t('common.elevationGain');
+
 /** Sport-specific key stats of a workout for cards and list rows. */
 export function keyStats(w: WorkoutSummary, fmt: Formatter, t: TFunction, max = 4): StatItem[] {
   const info = sportInfo(w.sport);
@@ -140,9 +168,10 @@ export function keyStats(w: WorkoutSummary, fmt: Formatter, t: TFunction, max = 
       out.push({ key: 'pace', label: speedLabel(t, w.sport), value: p.value, unit: p.unit });
     }
     out.push({ key: 'time', label: t('common.movingTime'), value: fmt.duration(time) });
-    if ((shownGain(w) ?? 0) >= 1) {
-      const e = fmt.elevationParts(w.elevationGainM);
-      out.push({ key: 'elevation', label: t('common.elevationGain'), value: e.value, unit: e.unit });
+    const elevation = shownElevation(w);
+    if (elevation && elevation.value >= 1) {
+      const e = fmt.elevationParts(elevation.value);
+      out.push({ key: 'elevation', label: elevationLabel(elevation, t), value: e.value, unit: e.unit });
     }
   } else {
     out.push({ key: 'time', label: t('common.duration'), value: fmt.duration(w.durationS) });
@@ -152,4 +181,38 @@ export function keyStats(w: WorkoutSummary, fmt: Formatter, t: TFunction, max = 
   if (w.effort && out.length < max) out.push({ key: 'effort', label: t('common.effort'), value: fmt.int(w.effort) });
   if (hasDistance && w.avgHr && out.length < max) out.push({ key: 'hr', label: t('common.avgHr'), value: fmt.int(w.avgHr), unit: 'bpm' });
   return out.slice(0, max);
+}
+
+/**
+ * The key numbers of a ski day's runs and lifts (analysis.snow) for its card; without lift rides (a ski tour recorded
+ * as alpine skiing) no lift numbers.
+ */
+export function snowStats(s: ActivitySnow, fmt: Formatter, t: TFunction): StatItem[] {
+  const out: StatItem[] = [
+    { key: 'runs', label: t('activities.snow.runs'), value: fmt.int(s.runs.length) },
+    { key: 'descent', label: t('activities.stats.descent'), ...fmt.elevationParts(s.descentM) },
+  ];
+  if (s.lifts.length)
+    out.push(
+      { key: 'lifts', label: t('activities.snow.lifts'), value: fmt.int(s.lifts.length) },
+      { key: 'liftAscent', label: t('activities.snow.liftAscent'), ...fmt.elevationParts(s.liftAscentM) },
+      { key: 'liftTime', label: t('activities.snow.liftTime'), value: fmt.duration(s.liftS) },
+    );
+  out.push({ key: 'moving', label: t('activities.stats.moving'), value: fmt.duration(s.movingS) });
+  if (s.maxRunDescentM !== null)
+    out.push({ key: 'biggestRun', label: t('activities.snow.biggestRun'), ...fmt.elevationParts(s.maxRunDescentM) });
+  if (s.maxRunDistanceM !== null)
+    out.push({ key: 'longestRun', label: t('activities.snow.longestRun'), ...fmt.distanceParts(s.maxRunDistanceM) });
+  return out;
+}
+
+export type SnowRow = ({ kind: 'run'; n: number } & ActivitySkiRun) | ({ kind: 'lift' } & ActivityLiftRide);
+
+/** The runs (numbered) and lift rides of a ski day in the order of the day. */
+export function snowRows(s: ActivitySnow): SnowRow[] {
+  const rows: SnowRow[] = [
+    ...s.runs.map((r, i) => ({ kind: 'run' as const, n: i + 1, ...r })),
+    ...s.lifts.map((l) => ({ kind: 'lift' as const, ...l })),
+  ];
+  return rows.sort((a, b) => a.startT - b.startT);
 }

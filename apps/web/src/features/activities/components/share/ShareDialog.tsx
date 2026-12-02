@@ -14,7 +14,7 @@ import { useStoredState } from '@/lib/storage';
 import { useResolvedTheme } from '@/lib/theme';
 import { dayKey } from '@/lib/time';
 import { useStreams } from '../../api';
-import { cadenceUnit, shortDistanceParts, shownGain } from '../../lib/display';
+import { cadenceUnit, elevationLabel, shortDistanceParts, shownElevation } from '../../lib/display';
 import {
   MAX_SHARE_CHARTS,
   MAX_SHARE_STATS,
@@ -58,7 +58,10 @@ function statCatalog(w: WorkoutDetail, fmt: Formatter, t: TFunction): Partial<Re
     out.pace = { label: t('common.pace'), ...fmt.paceParts(w.avgSpeed, info.speedMode === 'pace100' ? w.sport : 'run') };
     out.speed = { label: t('common.speed'), ...fmt.speedParts(w.avgSpeed) };
   }
-  if ((shownGain(w) ?? 0) >= 1) out.elevation = { label: t('common.elevationGain'), ...fmt.elevationParts(w.elevationGainM) };
+  // the descent of a lift-served sport
+  const elevation = shownElevation(w);
+  if (elevation && elevation.value >= 1)
+    out.elevation = { label: elevationLabel(elevation, t), ...fmt.elevationParts(elevation.value) };
   if (w.avgHr) out.avgHr = { label: t('common.avgHr'), value: fmt.int(w.avgHr), unit: 'bpm' };
   if (w.maxHr) out.maxHr = { label: t('common.maxHr'), value: fmt.int(w.maxHr), unit: 'bpm' };
   if (w.avgPower) out.avgPower = { label: t('activities.stats.avgPower'), value: fmt.int(w.avgPower), unit: 'W' };
@@ -89,10 +92,11 @@ function chartCatalog(
   const x = s.dist && s.dist.length === s.t.length && s.dist[s.dist.length - 1]! > 100 ? s.dist : s.t;
   const opts = { breaks: s.breaks };
   const ele = s.ele ? chartSeries(x, s.ele, { ...opts, minRange: 20 }) : null;
+  const shown = shownElevation(w);
   if (ele && w.hasRoute)
     out.elevation = {
       label: t('common.elevation'),
-      value: w.elevationGainM ? `↗ ${fmt.elevation(w.elevationGainM)}` : '',
+      value: shown?.value ? `${shown.descent ? '↘' : '↗'} ${fmt.elevation(shown.value)}` : '',
       series: ele,
       color: 'elevation',
     };

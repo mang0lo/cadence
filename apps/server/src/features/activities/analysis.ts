@@ -1,6 +1,7 @@
 /**
  * Activity analysis computed from a workout's streams (pure functions, no database access):
- * grade adjusted pace, aerobic decoupling, efficiency factor, power (NP, peaks), climbs and laps.
+ * grade adjusted pace, aerobic decoupling, efficiency factor, power (NP, peaks), climbs, laps and the runs and lifts of
+ * lift-served sports.
  *
  * Arrays follow the core stream convention: `t` = seconds since the workout start, sample i closes the segment
  * (i−1 → i) and `moving[i]` tells whether that segment counts as moving time. NaN = missing value.
@@ -16,11 +17,14 @@ import {
   type ActivityEfficiency,
   type ActivityLap,
   type ActivityPower,
+  type ActivitySkiRun,
+  type ActivitySnow,
   type WorkoutStreams,
   stitchElevation,
-  trackParts,
+  trackPieces,
 } from '@cadence/shared';
-import { smooth } from '../../derive/streams';
+import { elevationGainLoss } from '../../derive/metrics';
+import { maxPlausibleSpeed, smooth } from '../../derive/streams';
 import { bestAverages, MAX_PLAUSIBLE_W, powerParts } from '../progress/power-math';
 
 export interface Series {
@@ -35,6 +39,8 @@ export interface Series {
   moving: Uint8Array;
   /** Indices where a new part of the GPS track starts (WorkoutStreams.breaks). */
   breaks: number[];
+  /** Lift rides (WorkoutStreams.lifts), within the series. */
+  lifts: [number, number][];
 }
 
 export interface AnalysisEvent {
@@ -102,6 +108,7 @@ export function toSeries(s: WorkoutStreams): Series {
     power: floatArray(s.power, n, 0, MAX_PLAUSIBLE_W),
     moving,
     breaks: s.breaks ?? [],
+    lifts: (s.lifts ?? []).filter(([a, b]) => a >= 0 && b <= n && b - a >= 2),
   };
 }
 
@@ -558,13 +565,14 @@ export interface GridPart {
 /**
  * The track parts on the elevation grid (the jump while paused has no distance, so a part ends at the last grid point
  * at or before the break and the next one starts after it), with the elevation shift of each part (stitched − real).
+ * Lift rides cut the parts too (their distance stands still as well): a climb never runs up a lift.
  */
 export function gridParts(s: Series, grid: ElevationGrid, stitched: Float64Array | null): GridPart[] {
   const last = grid.ele.length - 1;
-  if (!s.breaks.length || !s.dist) return [{ from: 0, to: last, offset: 0 }];
+  if ((!s.breaks.length && !s.lifts.length) || !s.dist) return [{ from: 0, to: last, offset: 0 }];
   const out: GridPart[] = [];
   let from = 0;
-  for (const [a, b] of trackParts(s.n, s.breaks)) {
+  for (const [a, b] of trackPieces(s.n, s.breaks, s.lifts)) {
     let offset = 0;
     if (stitched && s.ele) {
       for (let i = a; i < b; i++) {
@@ -584,7 +592,7 @@ export function gridParts(s: Series, grid: ElevationGrid, stitched: Float64Array
 
 /**
  * Climbs on the elevation grid, detected within each track part (`parts`, default: one part) so a climb never spans
- * a ride travelled while paused. Start and end elevations are the real (unstitched) ones.
+ * a ride travelled while paused or a lift ride. Start and end elevations are the real (unstitched) ones.
  */
 export function climbsOf(
   s: Series,
@@ -672,8 +680,9 @@ export interface RangeStats {
 
 /**
  * Elevation gain of a lap: the definition of the activity's gain (derive/workouts.ts: elevationGainLoss(ele, 2, 5,
- * breaks)) – elevation smoothed within each part of the track, hysteresis of 2 m – so the laps of an activity add up to
- * its gain and barometer noise is no climbing.
+ * breaks, lifts)) – elevation smoothed within each piece of the track between breaks and lift rides, hysteresis of 2 m
+ * – so the laps of an activity add up to its gain from the track (a recorded ascent, which the activity shows where
+ * there is one, can differ) and barometer noise is no climbing.
  */
 const LAP_GAIN_THRESHOLD_M = 2;
 const LAP_GAIN_HALF_WINDOW = 5;
@@ -686,7 +695,7 @@ function smoothedElevation(s: Series): Float64Array | null {
   let out = partSmoothed.get(s);
   if (!out) {
     out = new Float64Array(s.n);
-    for (const [a, b] of trackParts(s.n, s.breaks)) out.set(smooth(s.ele.subarray(a, b), LAP_GAIN_HALF_WINDOW), a);
+    for (const [a, b] of trackPieces(s.n, s.breaks, s.lifts)) out.set(smooth(s.ele.subarray(a, b), LAP_GAIN_HALF_WINDOW), a);
     partSmoothed.set(s, out);
   }
   return out;
@@ -714,8 +723,9 @@ export function statsBetween(s: Series, t0: number, t1: number): RangeStats {
   const ele = smoothedElevation(s);
   if (ele) {
     gain = 0;
-    // each track part on its own: the height difference between two parts was travelled while paused
-    for (const [a, b] of trackParts(s.n, s.breaks)) {
+    // each piece of the track on its own: the height difference between two parts was travelled while paused, the one
+    // of a lift ride on the lift
+    for (const [a, b] of trackPieces(s.n, s.breaks, s.lifts)) {
       let ref = NaN;
       for (let i = a; i < b; i++) {
         const ti = s.t[i]!;
@@ -796,6 +806,63 @@ export function lapsFromEvents(
 }
 
 // ---------------------------------------------------------------------------
+// Runs and lifts (lift-served sports)
+// ---------------------------------------------------------------------------
+
+/** Least descent (m) of a run between two lifts: less is the way from one lift to the next. */
+export const MIN_RUN_DESCENT_M = 30;
+
+/**
+ * Runs and lifts of a lift-served activity: every piece of the track between two lift rides (or before the first, after
+ * the last) that goes down at least MIN_RUN_DESCENT_M is a run. Descent and the lifts' ascent follow the activity's
+ * elevation definition (elevationGainLoss: smoothed, 2 m hysteresis), so the pieces add up to its elevation loss.
+ * Speeds above `maxSpeed` are glitches. Null without elevation.
+ */
+export function snowSummary(s: Series, maxSpeed = Infinity): ActivitySnow | null {
+  if (!s.ele) return null;
+  const ele = s.ele;
+  const runs: ActivitySkiRun[] = [];
+  let descentM = 0;
+  for (const [a, b] of trackPieces(s.n, s.breaks, s.lifts)) {
+    const loss = elevationGainLoss(ele.subarray(a, b), 2, 5).loss;
+    descentM += loss;
+    if (loss < MIN_RUN_DESCENT_M) continue;
+    let movingS = 0;
+    let top: number | null = null;
+    for (let i = a + 1; i < b; i++) {
+      if (!s.moving[i]) continue;
+      movingS += segDt(s, i);
+      const v = s.speed ? s.speed[i]! : NaN;
+      if (isNum(v) && v <= maxSpeed && (top === null || v > top)) top = v;
+    }
+    runs.push({
+      startT: s.t[a]!,
+      endT: s.t[b - 1]!,
+      descentM: loss,
+      distanceM: s.dist ? s.dist[b - 1]! - s.dist[a]! : null,
+      movingS,
+      maxSpeed: top,
+    });
+  }
+  const lifts = s.lifts.map(([a, b]) => ({
+    startT: s.t[a]!,
+    endT: s.t[b - 1]!,
+    ascentM: elevationGainLoss(ele.subarray(a, b), 2, 5).gain,
+  }));
+  const most = (xs: (number | null)[]) => xs.reduce<number | null>((m, x) => (x !== null && (m === null || x > m) ? x : m), null);
+  return {
+    runs,
+    lifts,
+    descentM,
+    liftAscentM: lifts.reduce((sum, l) => sum + l.ascentM, 0),
+    liftS: lifts.reduce((sum, l) => sum + (l.endT - l.startT), 0),
+    movingS: movingSeconds(s),
+    maxRunDescentM: most(runs.map((r) => r.descentM)),
+    maxRunDistanceM: most(runs.map((r) => r.distanceM)),
+  };
+}
+
+// ---------------------------------------------------------------------------
 // Everything together
 // ---------------------------------------------------------------------------
 
@@ -827,17 +894,19 @@ export function analyzeActivity(inp: AnalysisInput): AnalysisResult {
   const movingS = movingSeconds(s);
   const totalDist = s.dist ? s.dist[s.n - 1]! : null;
   const avgSpeed = totalDist !== null && movingS > 0 ? totalDist / movingS : null;
-  // the height difference between track parts (travelled while paused) is no climb
-  const stitched = s.ele && s.breaks.length ? stitchElevation(s.ele, s.breaks) : null;
+  // the height difference between track parts (travelled while paused) is no climb, nor is a lift ride
+  const stitched = s.ele && (s.breaks.length || s.lifts.length) ? stitchElevation(s.ele, s.breaks, s.lifts) : null;
   const grid = s.dist && s.ele ? elevationGrid(s.dist, stitched ?? s.ele) : null;
   const footSport = (GAP_SPORTS as readonly string[]).includes(sport);
   const gapSpeed = footSport && grid ? gradeAdjustedSpeed(s, grid, sport) : null;
   const power = powerAnalysis(s);
   const cycling = info.group === 'cycle';
+  const snow = info.lifts ? snowSummary(s, maxPlausibleSpeed(sport)) : undefined;
 
   // One definition for the activity page and Progress → Trends (which reads the stored values): Pw:HR for rides
-  // with power, else (grade adjusted) Pa:HR; DECOUPLING leaves out the warm-up.
-  const paced = info.distance && !DECOUPLING_EXCLUDED.has(sport) && !!s.speed && !!s.dist;
+  // with power, else (grade adjusted) Pa:HR; DECOUPLING leaves out the warm-up. Not for lift-served sports: the speed
+  // of a ski run comes from the slope, not from the heart.
+  const paced = info.distance && !info.lifts && !DECOUPLING_EXCLUDED.has(sport) && !!s.speed && !!s.dist;
   const paceEfficiency = paced ? efficiencyFactor(s, gapSpeed ?? avgSpeed, gapSpeed !== null ? 'gap' : 'speed') : null;
   let decoupling: ActivityDecoupling | null = null;
   let efficiency: ActivityEfficiency | null = null;
@@ -862,6 +931,7 @@ export function analyzeActivity(inp: AnalysisInput): AnalysisResult {
     laps,
     segments,
     power,
-    stoppedS: Math.max(0, elapsed - movingS),
+    stoppedS: Math.max(0, elapsed - movingS - (snow?.liftS ?? 0)),
+    ...(snow !== undefined ? { snow } : {}),
   };
 }

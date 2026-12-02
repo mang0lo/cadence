@@ -336,6 +336,9 @@ describe('progress API with the sample export', () => {
       if (e.attempts === 0) expect(e.allTime).toBeNull();
     }
     expect(r.highlights.map((h) => h.key)).toContain('longest');
+    // a run's biggest climb (the descent only stands in for lift-served sports)
+    expect(r.highlights.map((h) => h.key)).toContain('climb');
+    expect(r.highlights.map((h) => h.key)).not.toContain('descent');
     const h = await getJson<ProgressEffortHistory>('/api/progress/records/history?sport=run&effort=1k');
     expect(h.attempts.length).toBe(r.efforts.find((e) => e.effort === '1k')!.attempts);
     expect(h.attempts[0]!.pr).toBe(true);

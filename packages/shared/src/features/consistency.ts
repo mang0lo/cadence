@@ -6,7 +6,7 @@
  * `asOf` is the day the numbers refer to: today, or the last day covered by the imported data when
  * the latest export is older (streaks and goals are judged "as of" that day).
  */
-import type { WorkoutSummary } from '../core';
+import type { Page, WorkoutSummary } from '../core';
 import { sportInfo } from '../sports';
 
 // ---------------------------------------------------------------------------
@@ -471,6 +471,80 @@ export interface TrophiesResponse {
     /** All completed challenges ever. */
     completedTotal: number;
   };
+  /**
+   * The trophies are provisional: workouts wait for the recompute after an update, and every read computes them again
+   * from the values so far (a view of them loads again each time it is opened). Absent otherwise.
+   */
+  provisional?: boolean;
+}
+
+/**
+ * What one entry of a trophy's list stands for: an activity, a triathlon day (with its legs), a day, a week, a weekend
+ * (Saturday and Sunday) or a completed monthly challenge.
+ */
+export type TrophyEntryUnit = 'activity' | 'tri_day' | 'day' | 'week' | 'weekend' | 'challenge';
+
+/**
+ * Which entries a trophy's list holds:
+ * - `counted`: everything that adds to the progress (count and sum kinds), in order, with the running total;
+ * - `qualifying`: the activities or triathlon days that reach the distance (the first one earned the trophy);
+ * - `best`: none does yet — the best attempt so far (the progress);
+ * - `earned_run`: the streak (days or weeks in a row) that earned a streak trophy;
+ * - `best_run`: not earned yet — the longest streak so far (the progress; the latest of equally long ones).
+ */
+export type TrophyListBasis = 'counted' | 'qualifying' | 'best' | 'earned_run' | 'best_run';
+
+/** An activity in a trophy's list. */
+export interface TrophyActivity extends AchievementWorkout {
+  distanceM: number | null;
+  elevationGainM: number | null;
+  /** The leg of a multisport workout whose distance counts (swim, bike or run of a triathlon): its sport and distance. */
+  leg: { sport: string; distanceM: number } | null;
+}
+
+/** One entry of what counts for a trophy. */
+export interface TrophyEntry {
+  /** Local day of the activity or streak day, first day of the week or weekend, day a challenge was completed. */
+  day: string;
+  /** Last day of a week or weekend (else `day`). */
+  endDay: string;
+  /**
+   * What makes it count, in the kind's unit: m for distances (a triathlon day: what its legs cover, each up to the
+   * leg's distance) and climbing, the share of the goal for ring days (1 = closed); null where the entry itself counts.
+   */
+  value: number | null;
+  /** Running total up to this entry: the count or sum (m), the day or week of a streak; null for single efforts. */
+  total: number | null;
+  /** The entry with which the trophy was earned. */
+  earning: boolean;
+  /**
+   * The activity (activity kinds), the legs of a triathlon day, every activity of a streak day, week or weekend; empty
+   * for ring days, perfect weeks and challenges.
+   */
+  activities: TrophyActivity[];
+  /** The challenge completed (kind `challenges`). */
+  challenge: ChallengeDef | null;
+}
+
+/**
+ * GET /api/consistency/trophies/:key?limit=&offset= — a trophy and what counts for it, built from the same rules as
+ * the trophy (hidden and duplicate activities never count). Entries oldest first, paged (default 50).
+ */
+export interface TrophyDetail extends Page<TrophyEntry> {
+  achievement: Achievement;
+  unit: TrophyEntryUnit;
+  basis: TrophyListBasis;
+  /** Streak kinds: the run listed (`length` days or weeks). */
+  run: { start: string; end: string; length: number } | null;
+  /** Position of the entry that earned the trophy in the whole list (null: not earned). */
+  earningIndex: number | null;
+  /**
+   * The list as computed (a hash of the trophy's result and every entry, not of the activities' names and figures):
+   * every page of one list carries the same, so pages loaded before and after a change of the history differ.
+   */
+  fingerprint: string;
+  /** Computed while the trophies are provisional (TrophiesResponse.provisional). Absent otherwise. */
+  provisional?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -583,6 +657,8 @@ export interface YearReview {
   streaks: { daily: YearStreak | null; weekly: YearStreak | null };
   rings: { days: number; move: number; exercise: number; stand: number; all: number } | null;
   trophies: Achievement[];
+  /** `trophies` are provisional (TrophiesResponse.provisional). Absent otherwise. */
+  provisional?: boolean;
   health: YearHealth;
 }
 
@@ -670,6 +746,8 @@ export interface PeriodSport extends YearSport {
 
 /** An activity of a reviewed day: the year review's reference plus what a coach reads. */
 export interface PeriodWorkout extends YearWorkoutRef {
+  /** Elevation loss (m): the descent a lift-served sport (SportInfo.lifts) shows instead of the gain. */
+  elevationLossM: number | null;
   movingS: number | null;
   avgSpeed: number | null;
   avgHr: number | null;
@@ -768,6 +846,8 @@ export interface PeriodReview {
   /** Personal records and medals of the period's best efforts (rank at the time), best rank first. */
   efforts: PeriodEffort[];
   trophies: Achievement[];
+  /** `trophies` are provisional (TrophiesResponse.provisional). Absent otherwise. */
+  provisional?: boolean;
   /** Explorer tiles (zoom 14) and squadratinhos (zoom 17) visited for the first time. */
   explorerTiles: { tiles: number; squadratinhos: number };
   /** Goals of the period's length and daily goals, in the athlete's order. */

@@ -1,4 +1,4 @@
-import type { WorkoutStreams } from '@cadence/shared';
+import { detectLifts, liftSegments, liftServed, type WorkoutStreams } from '@cadence/shared';
 import { haversine } from '../lib/geo';
 import type { Track } from '../import/track';
 
@@ -54,6 +54,8 @@ export interface BuiltStreams {
   distanceScale: number;
   /** Indices where a new part of the GPS track starts (see isTrackBreak); empty without breaks. */
   breaks: number[];
+  /** Lift rides of a lift-served sport (WorkoutStreams.lifts): no moving time, the distance stands still. */
+  lifts: [number, number][];
 }
 
 /** Speed threshold (m/s) above which an athlete counts as moving. */
@@ -356,10 +358,12 @@ export function buildStreams(inp: StreamInput): BuiltStreams | null {
       const s = tr.speed ? tr.speed[idx[k]!]! : NaN;
       speed0[k] = s === s && s >= 0 ? s : rawSpeed[k]!;
     }
-    // Calibrate to Apple's distance (pedometer/GPS fusion) when it is plausible.
+    // Calibrate to Apple's distance (pedometer/GPS fusion) when it is plausible — not for lift-served sports whose lift
+    // rides can be found (that takes an elevation): their recorded distance may or may not include the rides.
     const rawDistanceM = dist[n - 1]!;
     let scale = 1;
-    const apple = inp.appleDistanceM;
+    const lifted = liftServed(sport) && !!ele && ele.some((x) => x === x);
+    const apple = lifted ? null : inp.appleDistanceM;
     if (apple && rawDistanceM > 0 && Math.abs(apple / rawDistanceM - 1) <= 0.25) scale = apple / rawDistanceM;
     if (scale !== 1) {
       for (let k = 0; k < n; k++) {
@@ -396,6 +400,18 @@ export function buildStreams(inp: StreamInput): BuiltStreams | null {
         else ele[k] = first;
       }
     }
+    // Lift rides of a ski day are no moving time and no distance: the distance stands still on them, as across a break
+    const lifts = lifted && ele ? detectLifts(t, ele, { breaks, dist }) : [];
+    if (lifts.length) {
+      const onLift = liftSegments(n, lifts);
+      let prev = dist[0]!;
+      for (let k = 1; k < n; k++) {
+        const raw = dist[k]!;
+        dist[k] = dist[k - 1]! + (onLift[k] ? 0 : raw - prev);
+        prev = raw;
+        if (onLift[k]) moving[k] = 0;
+      }
+    }
     return {
       gps: true,
       t,
@@ -411,6 +427,7 @@ export function buildStreams(inp: StreamInput): BuiltStreams | null {
       rawDistanceM,
       distanceScale: scale,
       breaks,
+      lifts,
     };
   }
 
@@ -465,6 +482,7 @@ export function buildStreams(inp: StreamInput): BuiltStreams | null {
     rawDistanceM: null,
     distanceScale: 1,
     breaks: [],
+    lifts: [],
   };
 }
 
@@ -512,6 +530,7 @@ export function toDto(b: BuiltStreams): WorkoutStreams {
   if (pw) out.power = pw;
   out.moving = Array.from(b.moving);
   if (b.breaks.length) out.breaks = [...b.breaks];
+  if (b.lifts.length) out.lifts = b.lifts.map(([s, e]): [number, number] => [s, e]);
   return out;
 }
 

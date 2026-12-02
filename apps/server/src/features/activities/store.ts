@@ -12,8 +12,10 @@ import { analyzeActivity, withFtp, type AnalysisEvent } from './analysis';
  *    decoupling without the warm-up (one definition with Progress → Trends), efficiency basis and pace efficiency
  *    stored.
  * 3: lap and segment climbing like the activity's elevation gain (smoothed per track part, 2 m hysteresis).
+ * 4: no climbs and no lap climbing on ski lifts; runs and lifts (`snow`) of lift-served sports, which get no decoupling
+ *    or efficiency (their speed comes from the slope).
  */
-export const ANALYSIS_VERSION = 3;
+export const ANALYSIS_VERSION = 4;
 
 /**
  * SQL condition for other features reading the stored columns (decoupling_pct, pace_efficiency …): the row `alias`

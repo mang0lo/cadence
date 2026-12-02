@@ -5,9 +5,16 @@
  * Convention (same as the server): t = seconds since start; sample i closes the segment (i−1 → i) and
  * moving[i] says whether that segment is moving time. NaN = missing value. Track breaks (Prepared.breaks: a jump
  * travelled while paused) are never interpolated across and are no climb: use positionAt / valueAtNoBreak for
- * positions and values on the track.
+ * positions and values on the track. Lift rides (Prepared.lifts) are no climb either.
  */
-import { GAP_SPORTS, gradeCostFactor, stitchElevation, trackParts, type WorkoutStreams } from '@cadence/shared';
+import {
+  GAP_SPORTS,
+  gradeCostFactor,
+  liftSegments,
+  stitchElevation,
+  trackPieces,
+  type WorkoutStreams,
+} from '@cadence/shared';
 
 const RAD = Math.PI / 180;
 const EARTH_R = 6371008.8;
@@ -54,10 +61,12 @@ export interface Prepared {
   heading: Float64Array | null;
   /** Smoothed course (degrees) over ±150 m — camera bearing in the 3D flyover. */
   course: Float64Array | null;
-  /** Stopped / paused intervals [tStart, tEnd] of at least 10 s. */
+  /** Stopped / paused intervals [tStart, tEnd] of at least 10 s (a lift ride is none). */
   pauses: [number, number][];
   /** Indices where a new part of the GPS track starts (travelled while paused, WorkoutStreams.breaks). */
   breaks: number[];
+  /** Lift rides of a lift-served sport (WorkoutStreams.lifts): not moving, the distance stands still. */
+  lifts: [number, number][];
   duration: number;
   totalDist: number;
   hasGps: boolean;
@@ -273,8 +282,10 @@ export function prepareStreams(s: WorkoutStreams): Prepared | null {
   const ele = floats(s.ele, n);
   if (ele) holdFill(ele);
   const breaks = (s.breaks ?? []).filter((k) => k > 0 && k < n);
-  // grades from the elevation without the jump between track parts (that is no climb)
-  const grade = dist && ele ? grades(dist, breaks.length ? stitchElevation(ele, breaks) : ele) : null;
+  const lifts = (s.lifts ?? []).filter(([a, b]) => a >= 0 && b <= n && b - a >= 2);
+  const onLift = liftSegments(n, lifts);
+  // grades from the elevation without the jump between track parts and without lift rides (that is no climb)
+  const grade = dist && ele ? grades(dist, breaks.length || lifts.length ? stitchElevation(ele, breaks, lifts) : ele) : null;
   return {
     n,
     t,
@@ -290,8 +301,10 @@ export function prepareStreams(s: WorkoutStreams): Prepared | null {
     grade,
     heading: hasGps && dist ? headings(dist, lat!, lon!, 15) : null,
     course: hasGps && dist ? headings(dist, lat!, lon!, 150) : null,
-    pauses: pausesOf(t, moving),
+    // a lift ride is no moving time, but no stop either: the replay rides it
+    pauses: pausesOf(t, lifts.length ? moving.map((m, i) => m | onLift[i]!) : moving),
     breaks,
+    lifts,
     duration: t[n - 1]!,
     totalDist: dist ? dist[n - 1]! : 0,
     hasGps,
@@ -387,6 +400,19 @@ export interface RangeStats {
   maxPower: number | null;
 }
 
+/** Elevation smoothed within each piece of the track (±5 samples, as the server's elevationGainLoss), per Prepared. */
+const pieceSmoothed = new WeakMap<Prepared, Float64Array>();
+
+function smoothedElevation(P: Prepared, ele: Float64Array): Float64Array {
+  let out = pieceSmoothed.get(P);
+  if (!out) {
+    out = Float64Array.from(ele);
+    for (const [s, e] of trackPieces(P.n, P.breaks, P.lifts)) out.set(smooth(ele.subarray(s, e), 5), s);
+    pieceSmoothed.set(P, out);
+  }
+  return out;
+}
+
 function segMean(arr: Float64Array, i: number): number {
   const a = arr[i - 1]!;
   const b = arr[i]!;
@@ -430,15 +456,17 @@ export function rangeStats(P: Prepared, i0: number, i1: number, sport: string): 
     if (P.power && isNum(P.power[i]!)) maxPw = Math.max(maxPw, P.power[i]!);
     if (P.speed && P.moving[i] && isNum(P.speed[i]!)) maxSp = Math.max(maxSp, P.speed[i]!);
   }
-  // elevation per track part (like the server's elevationGainLoss): the jump between two parts is no climb
+  // elevation per piece of the track, smoothed like the server's elevationGainLoss (altimeter noise is no climbing): the
+  // jump between two parts is no climb, a lift ride neither
   let gain: number | null = null;
   let loss: number | null = null;
   let rise = 0;
   if (P.ele) {
     gain = 0;
     loss = 0;
-    const e = P.ele;
-    for (const [s, end] of trackParts(P.n, P.breaks)) {
+    const raw = P.ele;
+    const e = smoothedElevation(P, raw);
+    for (const [s, end] of trackPieces(P.n, P.breaks, P.lifts)) {
       const lo = Math.max(a, s);
       const hi = Math.min(b, end - 1);
       if (hi <= lo) continue;
@@ -446,10 +474,12 @@ export function rangeStats(P: Prepared, i0: number, i1: number, sport: string): 
       let first = NaN;
       let last = NaN;
       for (let i = lo; i <= hi; i++) {
+        if (isNum(raw[i]!)) {
+          if (!isNum(first)) first = raw[i]!;
+          last = raw[i]!;
+        }
         const v = e[i]!;
         if (!isNum(v)) continue;
-        if (!isNum(first)) first = v;
-        last = v;
         if (!isNum(ref)) ref = v;
         else if (v - ref >= 2) {
           gain += v - ref;

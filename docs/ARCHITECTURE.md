@@ -161,7 +161,7 @@ registration order — and recorded in `_migrations`; ids (`<feature>_<nnn>_<wha
 
 Version constants make stored results stale when their computation changes; bump the right one:
 
-- `DERIVE_VERSION` (`derive/context.ts`, now 4): workouts derived by an older version are added to every derive, and
+- `DERIVE_VERSION` (`derive/context.ts`, now 5): workouts derived by an older version are added to every derive, and
   the server queues a full rebuild at startup (`origin: 'upgrade'`).
 - `STREAMS_VERSION` (`derive/context.ts`): format of `workout_streams`.
 - `EFFORT_VERSION` (`derive/effort.ts`): part of the stored effort basis (`core.effortBasis`); a change recomputes zones
@@ -170,7 +170,13 @@ Version constants make stored results stale when their computation changes; bump
   `POWER_CURVE_VERSION` (`features/progress/power-curve.ts`): rows of an older version are recomputed; at startup the
   activities and progress routes queue a small `upgrade` derive when rows are missing or outdated.
 - `ACHIEVEMENTS_VERSION` (`features/consistency/achievements.ts`): bump when trophy rules or the catalog change;
-  stored results are recomputed on the next read.
+  stored results are recomputed on the next read. A trophy kind's rule lives twice in that file, in `evaluate` (the
+  trophy) and `listOf` (what counts for it, `GET /api/consistency/trophies/:key`), both from the same `prepare`d
+  facts: change them together; `apps/server/test/consistency-trophy-entries.test.ts` checks that they agree, and
+  `consistency-trophy-oracle.test.ts` checks both against its own plain reading of the rules (`expected`, change it
+  too) on random histories. Stored results also note the `DERIVE_VERSION` they come from: while workouts of an older
+  one wait for the upgrade derive, a read's recompute is provisional (repeated on every read, never the baseline for
+  new trophies), and the responses with trophies say `provisional`: the web loads such a view again on every visit.
 
 ## Import and derive
 
@@ -189,6 +195,19 @@ Version constants make stored results stale when their computation changes; bump
    queued or running: the running job alone (`GET /api/import/jobs/:id`), the whole list (`GET /api/import/jobs`)
    while jobs only wait and at least every 15 s. Otherwise it asks every 15 s (and on window focus) for the newest job
    (`?limit=1`) and loads the list only when that one changed.
+
+**Ski lifts**: for lift-served sports (`SportInfo.lifts`: alpine skiing, snowboarding) `core.workouts` finds the lift
+rides in the track (`detectLifts` in `packages/shared/src/track.ts`: ≥ 0.4 m/s up (stops left out) for ≥ 60 s and
+≥ 40 m on the elevation smoothed over ±10 s, ≥ 0.5 m/s along the track; a stop of up to 3 min on the lift, while the
+elevation drops ≤ 8 m, stays in the ride; never across a break) and stores them as `WorkoutStreams.lifts`. On a ride
+`moving` is 0 and `dist` stands still, as across a break: moving time, distance and speed are the runs'. Elevation gain
+and loss count outside the rides (`trackPieces`; `stitchElevation` for distance grids), the recorded ascent
+(`HKElevationAscended`, a FIT file's total ascent) is not used, the distance is not calibrated to the recorded one and
+there are no km splits. The activity analysis adds the runs and lifts (`ActivityAnalysis.snow`) and leaves out
+decoupling and efficiency; the UI shows the descent (`shownElevation`, the review's `reviewElevation`, the records'
+`descent` highlight). A segment cannot span a ride (`cutsOf` in `features/maps/segments.ts`). Without an elevation in
+the track (or without a track) no ride can be found: distance, moving time and descent are then taken as for other
+sports, lift rides not left out, but there is no elevation gain (the recorded ascent is still not used) and no `snow`.
 
 **FIT files** (other watches): the same job imports a `.fit` file, a folder of them or a zip without `export.xml`
 (`src/import/fit`, Garmin's `@garmin/fitsdk` decoder). Each file becomes a workout (`ext_key` `fit:<serial>:<start>`)
@@ -335,7 +354,10 @@ paths, `navGroups`: groups) and is applied by `components/layout/navOrder.ts`: p
   `health_external_nights` (merged into `health_sleep_nights` by `features/health/sleep.ts`: they fill days without an
   Apple night and replace Apple's when the watch is preferred), and the daily goals as rings in `connect_rings` (Move =
   calories, Exercise = active time), shown in `activity_summaries` where Apple has no rings or the watch is preferred
-  (`connect.coros` re-applies the choice after every derive).
+  (`connect.coros` re-applies the choice after every derive). A sync that changed what the stored trophies read from
+  the rings shown (a ring closed or opened, Move doubled, the first rings) notes the first such day as pending with
+  the rings (a restart makes up for a derive the sync could not queue) and queues a light derive (`workoutIds: []`,
+  `records: false`, from that day); new values that close no ring (today's calories growing) leave both alone.
 
 The settings key `connect.coros` holds the e-mail, the MD5 of the password (what COROS' login takes — it logs in like
 the password, so protect the data folder), the tokens and the sync state. It is never sent to the browser, left out of
@@ -494,12 +516,13 @@ then upload files to it instead of passing paths.
 
 `npm test` runs Vitest in every workspace that has a `test` script, all in a Node environment:
 
-- `packages/shared/test` — units, sports, health catalogue.
+- `packages/shared/test` — units, sports, health catalogue, lift detection.
 - `apps/server/test` (plus `src/**/*.test.ts`; forks pool, 60 s timeout) — API, importer, derive and feature tests.
   API tests (e.g. `test/api.test.ts`) generate data with `generateSample({ out, size: 'small', seed, endDate })` from
   `scripts/sample/generate`, then `loadConfig({ CADENCE_DATA_DIR: tmp, CADENCE_MODE: 'dev', LOG_LEVEL: 'silent' })`,
   `openDb` + `migrateAll`, `buildApp(config, db, { jobRunner: 'inline' })` and `app.inject(…)`; pin dates with
-  `?today=YYYY-MM-DD`. Fixtures: `test/health-fixture.ts`, `test/maps-fixtures.ts`, `test/fit-fixture.ts`. A few
+  `?today=YYYY-MM-DD`. Fixtures: `test/health-fixture.ts`, `test/maps-fixtures.ts`, `test/fit-fixture.ts`,
+  `test/ski-fixture.ts` (a ski day with lift rides, also as an Apple Health export). A few
   tests import DOM-free web helpers by relative path (`navOrder`, the share image layout).
 - `apps/web/test` — pure logic of `lib/`, `components/` and `features/*/lib` with the `@/` alias; no DOM, React
   components are not rendered (keep such logic in plain modules). Small fakes for MapLibre and React hooks live in
@@ -522,5 +545,6 @@ The everyday commands (`npm run dev`, `sample`, `import`, the checks) are in the
 | `npm run import -- <export.zip \| folder \| export.xml \| .fit> [--db path]` | Import + derive in-process into `CADENCE_DATA_DIR` or the given database |
 | `npm run coros-probe -w @cadence/server` | Saves raw Training Hub responses of the connected COROS account (the login stored in the data folder) to `connect/coros/probe-<day>.json` in the data folder. Read-only towards COROS; the file holds health data |
 | `cd apps/server && npx tsx scripts/bench-xml.ts <export.zip>` | Benchmark of the XML scanner |
+| `cd apps/server && npx tsx scripts/dev/ski-day.ts --db <copy>/cadence.db [--date YYYY-MM-DD]` | Imports a synthetic ski day (`test/ski-fixture.ts`) into a copy of a database for a browser check; refuses `data/` and `CADENCE_DATA_DIR` |
 | `npm install --no-save all-the-cities@3.1.0`, then `node apps/server/scripts/build-places.mjs <path to all-the-cities>` | Rebuilds the bundled gazetteer `apps/server/src/lib/places/places.bin.gz` (GeoNames, CC BY 4.0) |
 | `npm run format` | Prettier over the whole repository. Most files are not Prettier-formatted: format only the lines you change and never commit a whole-file reformat |

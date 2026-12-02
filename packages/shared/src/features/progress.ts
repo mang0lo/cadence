@@ -306,11 +306,12 @@ export interface ProgressEffortRow {
   last12m: ProgressEffortRef | null;
 }
 
-export type ProgressHighlightKey = 'longest' | 'longestTime' | 'climb' | 'fastest' | 'hardest';
+/** 'descent' in place of 'climb' for lift-served sports (SportInfo.lifts): their lift rides are no climbing. */
+export type ProgressHighlightKey = 'longest' | 'longestTime' | 'climb' | 'descent' | 'fastest' | 'hardest';
 
 export interface ProgressHighlight {
   key: ProgressHighlightKey;
-  /** m, s, m, m/s or effort points depending on the key. */
+  /** m, s, m (climb, descent), m/s or effort points depending on the key. */
   value: number;
   workout: WorkoutSummary;
 }

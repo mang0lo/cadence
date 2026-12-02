@@ -334,6 +334,7 @@ export type SummaryKey =
   | 'avgHr'
   | 'maxHr'
   | 'elevation'
+  | 'descent'
   | 'power'
   | 'cadence';
 
@@ -350,15 +351,22 @@ export interface SummaryRow {
 export type SummaryInput = Pick<
   WorkoutDetail,
   'distanceM' | 'movingS' | 'durationS' | 'elapsedS' | 'avgSpeed' | 'avgHr' | 'maxHr' | 'elevationGainM' | 'avgPower' | 'avgCadence'
->;
+> &
+  Partial<Pick<WorkoutDetail, 'elevationLossM'>>;
 
 const known = (v: number | null | undefined): v is number => v !== null && v !== undefined && Number.isFinite(v) && v > 0;
 
 /**
  * Rows of the side-by-side summary: every metric at least one of both has. `common` adds the time over the common
- * distance (when the distances differ, the plain moving times are not comparable).
+ * distance (when the distances differ, the plain moving times are not comparable). `descent`: the descent in place of
+ * the elevation gain (lift-served sports, see shownElevation).
  */
-export function summaryRows(a: SummaryInput, b: SummaryInput, common?: { a: number; b: number } | null): SummaryRow[] {
+export function summaryRows(
+  a: SummaryInput,
+  b: SummaryInput,
+  common?: { a: number; b: number } | null,
+  descent = false,
+): SummaryRow[] {
   const rows: [SummaryKey, number | null, number | null, SummaryRow['better']][] = [
     ['distance', a.distanceM, b.distanceM, null],
     ...(common ? [['commonTime', common.a, common.b, 'lower'] as [SummaryKey, number, number, 'lower']] : []),
@@ -367,7 +375,9 @@ export function summaryRows(a: SummaryInput, b: SummaryInput, common?: { a: numb
     ['speed', a.avgSpeed, b.avgSpeed, 'higher'],
     ['avgHr', a.avgHr, b.avgHr, null],
     ['maxHr', a.maxHr, b.maxHr, null],
-    ['elevation', a.elevationGainM, b.elevationGainM, null],
+    descent
+      ? ['descent', a.elevationLossM ?? null, b.elevationLossM ?? null, null]
+      : ['elevation', a.elevationGainM, b.elevationGainM, null],
     ['power', a.avgPower, b.avgPower, 'higher'],
     ['cadence', a.avgCadence, b.avgCadence, null],
   ];

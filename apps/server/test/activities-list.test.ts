@@ -59,3 +59,36 @@ describe('activity list order', () => {
     expect(ids.a).toBeLessThan(ids.e!);
   });
 });
+
+describe('the elevation of lift-served sports in the list', () => {
+  let db2: Db;
+  beforeAll(() => {
+    db2 = openDb(':memory:');
+    migrateAll(db2);
+    const T0 = Date.UTC(2026, 1, 1, 8) / 1000;
+    // name, sport, gain, loss
+    const rows: [string, string, number | null, number | null][] = [
+      ['hike', 'hike', 800, 790],
+      ['ski', 'alpine_ski', 12, 2100],
+      ['ride', 'ride', 300, null],
+      ['board', 'snowboard', 0, null],
+    ];
+    rows.forEach(([name, sport, gain, loss], k) =>
+      run(
+        db2,
+        `INSERT INTO workouts (athlete_id, ext_key, activity_type, sport, name, start_ts, end_ts, duration_s,
+           elevation_gain_m, elevation_loss_m, derived_version)
+         VALUES (1, ?, 'HKWorkoutActivityTypeOther', ?, ?, ?, ?, 3600, ?, ?, ?)`,
+        [name, sport, name, T0 + k * 86400, T0 + k * 86400 + 3600, gain, loss, DERIVE_VERSION],
+      ),
+    );
+  });
+  afterAll(() => db2?.close());
+
+  it('sorts by the descent of a ski day and keeps it out of the climbing total', () => {
+    const page = listActivities(db2, 1, { sort: 'elevation', order: 'desc', limit: 20, offset: 0 });
+    expect(page.items.map((x) => x.name)).toEqual(['ski', 'hike', 'ride', 'board']);
+    expect(page.items.find((x) => x.name === 'ski')).toMatchObject({ elevationGainM: 12, elevationLossM: 2100 });
+    expect(page.totals.elevationM).toBe(1112);
+  });
+});

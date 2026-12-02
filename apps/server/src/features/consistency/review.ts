@@ -27,7 +27,7 @@ import { firstDataDay, loadDaily, loadWorkoutsByDay, resolveDays, weekStartOfAth
 import { daysBetween, epoch, minDay, plusDays, TZ_MARGIN_S, utcMidnight } from './days';
 import { goalReached, goalValue, isChecked, rowsIn, type DailyRow } from './goals';
 import { listGoals, loadChecks } from './goals-service';
-import { ensureAchievements, readAchievements } from './trophies';
+import { achievementsProvisional, ensureAchievements, readAchievements } from './trophies';
 import { efforts, healthSummary, maxBy, ringDays, totalsOf, workoutRef } from './year';
 
 type Range = { start: string; end: string };
@@ -117,6 +117,7 @@ export function sportsCompared(cur: DailyRow[], prev: DailyRow[] | null, earlier
 
 const periodWorkout = (w: DetailedWorkout): PeriodWorkout => ({
   ...workoutRef(w),
+  elevationLossM: w.elevation_loss_m,
   movingS: w.moving_s,
   avgSpeed: w.avg_speed,
   avgHr: w.avg_hr,
@@ -282,6 +283,7 @@ export function periodReview(db: Db, athleteId: number, period: ReviewPeriod, ke
     biggestClimb: pick(maxBy(workouts, (w) => w.elevation_gain_m)),
     efforts: efforts(db, athleteId, range.start, lastDay, byId).medals,
     trophies: readAchievements(db, athleteId, range.start, lastDay),
+    ...(achievementsProvisional(db, athleteId) ? { provisional: true } : {}),
     explorerTiles: {
       tiles: newExplorerTiles(db, athleteId, ids, range.start, 14),
       squadratinhos: newExplorerTiles(db, athleteId, ids, range.start, 17),

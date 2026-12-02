@@ -180,7 +180,7 @@ export const messages: Dictionary = {
         chooseOther: 'Choose another activity',
         pickRange: 'Start and end',
         pickRangeHint: 'Drag the two handles (or use the arrow keys). A segment is at least {min} long.',
-        spansBreak: 'This activity was paused and continued elsewhere: a segment has to lie within one part.',
+        spansBreak: 'A segment has to lie within one part of this activity: it cannot span a lift ride or a pause after which the activity went on elsewhere.',
         startHandle: 'Segment start',
         endHandle: 'Segment end',
         yourTime: 'Your time here',
@@ -401,7 +401,7 @@ export const messages: Dictionary = {
         pickRange: 'Start und Ziel',
         pickRangeHint:
           'Ziehe die beiden Griffe (oder nutze die Pfeiltasten). Ein Segment ist mindestens {min} lang.',
-        spansBreak: 'Diese Aktivität wurde pausiert und woanders fortgesetzt: Ein Segment muss in einem Teil liegen.',
+        spansBreak: 'Ein Segment muss in einem Teil dieser Aktivität liegen: Es kann keine Liftfahrt überspannen und keine Pause, nach der die Aktivität woanders weiterging.',
         startHandle: 'Segmentstart',
         endHandle: 'Segmentziel',
         yourTime: 'Deine Zeit hier',

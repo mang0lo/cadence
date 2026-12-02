@@ -87,4 +87,9 @@ export interface ActivityCardProps {
 
 export interface WhatsNewProps {
   items: ImportHighlight[];
+  /**
+   * When this tab saw the import end (`Date.now()`), 0 when it ended before the app loaded: data the feature cached
+   * before can lack what the import brought.
+   */
+  endSeenAt?: number;
 }

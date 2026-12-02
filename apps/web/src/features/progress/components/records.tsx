@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { Link, useNavigate } from 'react-router';
-import { Flag, ListOrdered, Medal, Mountain, Ruler, Timer, Trophy, Zap, LineChart as LineChartIcon } from 'lucide-react';
+import { Flag, ListOrdered, Medal, Mountain, MountainSnow, Ruler, Timer, Trophy, Zap, LineChart as LineChartIcon } from 'lucide-react';
 import type { EChartsOption } from 'echarts';
 import {
   BEST_EFFORTS,
@@ -365,6 +365,7 @@ const HIGHLIGHT_ICONS: Record<ProgressHighlightKey, typeof Ruler> = {
   longest: Ruler,
   longestTime: Timer,
   climb: Mountain,
+  descent: MountainSnow,
   fastest: Zap,
   hardest: Flag,
 };
@@ -376,6 +377,7 @@ function highlightValue(h: ProgressHighlight, fmt: Formatter, t: TFunction): str
     case 'longestTime':
       return fmt.duration(h.value);
     case 'climb':
+    case 'descent':
       return fmt.elevation(h.value);
     case 'fastest':
       return fmt.pace(h.value, h.workout.sport);

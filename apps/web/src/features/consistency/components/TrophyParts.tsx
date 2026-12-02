@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { Activity, CalendarCheck, Check, Mountain, Repeat, type LucideIcon } from 'lucide-react';
 import {
@@ -13,7 +13,7 @@ import { Badge, Button, ProgressBar, Table, TD, TH, cn } from '@/components/ui';
 import { useFormat, type Formatter } from '@/lib/format';
 import { useI18n, type Lang, type TFunction } from '@/lib/i18n';
 import { sportIcon, sportLabel } from '@/lib/sports';
-import { classicDistance, goalElevation, type GoalRounding } from '../lib';
+import { classicDistance, goalElevation, trophyPath, type GoalRounding } from '../lib';
 import { achievementIcon, Medallion } from './Medallion';
 
 export function achievementTitle(a: Achievement, t: TFunction, fmt: Formatter, lang: Lang): string {
@@ -69,14 +69,31 @@ export function achievementProgress(a: Achievement, t: TFunction, fmt: Formatter
   }
 }
 
-/** One trophy: medallion, title, description and either the earned day + activity or the progress. */
+/**
+ * A trophy's title as the link to its page, stretched over the closest `relative` ancestor (the whole tile or row is
+ * the click target, the title the one keyboard stop). Other links in the tile need `relative z-10` to stay on top.
+ */
+export function TrophyLink({ a, children, className }: { a: Pick<Achievement, 'key'>; children: ReactNode; className?: string }) {
+  return (
+    <Link to={trophyPath(a.key)} className={cn("after:absolute after:inset-0 after:content-[''] hover:underline", className)}>
+      {children}
+    </Link>
+  );
+}
+
+/** One trophy: medallion, title (the link to its page), description and either the earned day + activity or the progress. */
 export function AchievementTile({ a }: { a: Achievement }) {
   const { t, lang } = useI18n();
   const fmt = useFormat();
   const title = achievementTitle(a, t, fmt, lang);
   const tier = t(`consistency.trophies.tiers.${a.tier}`);
   return (
-    <div className={cn('flex min-w-0 gap-3 rounded-card border border-border p-3', a.earned ? 'bg-surface' : 'bg-surface/60')}>
+    <div
+      className={cn(
+        'relative flex min-w-0 gap-3 rounded-card border border-border p-3 transition-colors hover:border-border-strong',
+        a.earned ? 'bg-surface' : 'bg-surface/60',
+      )}
+    >
       <Medallion
         tier={a.tier}
         icon={achievementIcon(a)}
@@ -86,7 +103,9 @@ export function AchievementTile({ a }: { a: Achievement }) {
       />
       <div className="min-w-0 flex-1">
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          <h3 className={cn('text-sm font-semibold', a.earned ? 'text-fg' : 'text-fg-2')}>{title}</h3>
+          <h3 className={cn('text-sm font-semibold', a.earned ? 'text-fg' : 'text-fg-2')}>
+            <TrophyLink a={a}>{title}</TrophyLink>
+          </h3>
           {a.isNew && <Badge tone="accent">{t('consistency.trophies.new')}</Badge>}
         </div>
         <p className="text-xs text-fg-3">{achievementDesc(a, t, fmt, lang)}</p>
@@ -96,7 +115,7 @@ export function AchievementTile({ a }: { a: Achievement }) {
             {a.workout && (
               <>
                 {' · '}
-                <Link to={`/activities/${a.workout.id}`} className="font-medium text-accent-fg hover:underline">
+                <Link to={`/activities/${a.workout.id}`} className="relative z-10 font-medium text-accent-fg hover:underline">
                   {workoutTitle(a.workout, lang)}
                 </Link>
               </>

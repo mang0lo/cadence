@@ -1,4 +1,4 @@
-import type { EffortDefinition } from '@cadence/shared';
+import { trackPieces, type EffortDefinition } from '@cadence/shared';
 import { smooth } from './streams';
 
 /**
@@ -11,25 +11,25 @@ export function movingTime(t: ArrayLike<number>, moving: ArrayLike<number>): num
   return s;
 }
 
-/** Elevation gain/loss with smoothing and hysteresis (ignores GPS/barometer noise below `thresholdM`). */
+/**
+ * Elevation gain/loss with smoothing and hysteresis (ignores GPS/barometer noise below `thresholdM`), without the jumps
+ * between track parts (`breaks`) and without lift rides (`lifts`, WorkoutStreams.lifts).
+ */
 export function elevationGainLoss(
   ele: Float64Array,
   thresholdM = 2,
   halfWindow = 5,
   breaks?: ArrayLike<number>,
+  lifts?: ArrayLike<readonly [number, number]>,
 ): { gain: number; loss: number } {
-  if (breaks?.length) {
-    // each part of the track on its own: the jump between parts is no climb
+  if (breaks?.length || lifts?.length) {
+    // each piece of the track on its own: the jump between parts is no climb, a lift ride neither
     let gain = 0;
     let loss = 0;
-    let a = 0;
-    for (const b of [...Array.from(breaks), ele.length]) {
-      if (b - a >= 2) {
-        const p = elevationGainLoss(ele.subarray(a, b), thresholdM, halfWindow);
-        gain += p.gain;
-        loss += p.loss;
-      }
-      a = Math.max(a, b);
+    for (const [a, b] of trackPieces(ele.length, breaks, lifts)) {
+      const p = elevationGainLoss(ele.subarray(a, b), thresholdM, halfWindow);
+      gain += p.gain;
+      loss += p.loss;
     }
     return { gain, loss };
   }

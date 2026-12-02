@@ -1,5 +1,6 @@
 import {
   BEST_EFFORTS,
+  liftServed,
   type ProgressEffortHistory,
   type ProgressEffortRef,
   type ProgressEffortRow,
@@ -61,10 +62,19 @@ function fastest(rows: EffortRow[]): EffortRow | null {
 /** Minimum distance for the "fastest average speed" record, so a 300 m jog does not win. */
 const FASTEST_MIN_M: Record<string, number> = { run: 3000, walk: 2000, hike: 3000, ride: 10000, swim: 400, row: 1000 };
 
-const HIGHLIGHTS: { key: ProgressHighlightKey; col: string; where?: (sport: string) => string; params?: (sport: string) => unknown[] }[] = [
+const HIGHLIGHTS: {
+  key: ProgressHighlightKey;
+  col: string;
+  where?: (sport: string) => string;
+  params?: (sport: string) => unknown[];
+  /** Only for the sports this returns true for. */
+  only?: (sport: string) => boolean;
+}[] = [
   { key: 'longest', col: 'distance_m' },
   { key: 'longestTime', col: 'COALESCE(moving_s, duration_s)' },
-  { key: 'climb', col: 'elevation_gain_m' },
+  // the lift rides of a lift-served sport are no climbing: its day with the most descent instead
+  { key: 'climb', col: 'elevation_gain_m', only: (s) => !liftServed(s) },
+  { key: 'descent', col: 'elevation_loss_m', only: liftServed },
   { key: 'fastest', col: 'avg_speed', where: () => 'AND distance_m >= ?', params: (s) => [Object.hasOwn(FASTEST_MIN_M, s) ? FASTEST_MIN_M[s]! : 1000] },
   { key: 'hardest', col: 'effort' },
 ];
@@ -92,6 +102,7 @@ function highlightsOf(
   }
   const out: ProgressHighlight[] = [];
   for (const h of HIGHLIGHTS) {
+    if (h.only && !h.only(sport)) continue;
     const row = get<WorkoutRow & { v: number | null }>(
       db,
       `SELECT ${SUMMARY_COLS}, ${h.col} AS v FROM workouts

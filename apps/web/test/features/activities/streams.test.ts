@@ -68,3 +68,52 @@ describe('streams: range statistics across a track break', () => {
     expect(s.avgGrade!).toBeCloseTo((P.ele![600]! - P.ele![0]!) / s.distanceM!, 12);
   });
 });
+
+describe('streams: lift rides of a ski day', () => {
+  /** 100 s down a run (−1 m/s, 10 m/s), 200 s up a chairlift (+1.5 m/s, distance standing still), 100 s down again. */
+  function skiStreams(): WorkoutStreams {
+    const t: number[] = [];
+    const ele: number[] = [];
+    const dist: number[] = [];
+    const moving: number[] = [];
+    let z = 1500;
+    let d = 0;
+    for (let i = 0; i <= 400; i++) {
+      const onLift = i > 100 && i <= 300;
+      if (i > 0) {
+        z += onLift ? 1.5 : -1;
+        d += onLift ? 0 : 10;
+      }
+      t.push(i);
+      ele.push(z);
+      dist.push(d);
+      moving.push(i > 0 && !onLift ? 1 : 0);
+    }
+    return { t, ele, dist, moving, speed: t.map(() => 10), lifts: [[100, 301]] };
+  }
+
+  it('counts no climbing on the lift and no lift ride as a stop', () => {
+    const P = prep(skiStreams());
+    expect(P.lifts).toEqual([[100, 301]]);
+    expect(P.pauses).toEqual([]);
+    const r = rangeStats(P, 0, 400, 'alpine_ski');
+    expect(r.gainM).toBeLessThan(3);
+    // 2 × 100 m down, the elevation smoothed within each run as the activity's own descent
+    expect(r.lossM).toBeGreaterThan(185);
+    expect(r.lossM).toBeLessThanOrEqual(200);
+    expect(r.distanceM).toBe(2000);
+    expect(r.movingS).toBe(200);
+    // the grade never goes up: the lift is no slope of the run
+    expect(Math.max(...P.grade!)).toBeLessThan(0.02);
+  });
+
+  it('counts no altimeter noise of a run as climbing, as the activity’s own gain', () => {
+    const s = skiStreams();
+    // ±1.5 m from sample to sample: raw values would swing 3 m up and down every second
+    const noisy = { ...s, ele: s.ele!.map((z, i) => z! + (i % 2 ? 1.5 : -1.5)) };
+    const r = rangeStats(prep(noisy), 300, 400, 'alpine_ski');
+    expect(r.gainM).toBeLessThan(3);
+    expect(r.lossM).toBeGreaterThan(90);
+    expect(r.lossM).toBeLessThanOrEqual(103);
+  });
+});

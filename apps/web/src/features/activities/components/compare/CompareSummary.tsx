@@ -1,5 +1,5 @@
 import { Scale } from 'lucide-react';
-import type { WorkoutDetail } from '@cadence/shared';
+import { liftServed, type WorkoutDetail } from '@cadence/shared';
 import { Card, CardHeader, Delta, Table, TD, TH } from '@/components/ui';
 import { clock, showsPace, useFormat, type Formatter } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
@@ -33,6 +33,7 @@ function cells(r: SummaryRow, sport: string, fmt: Formatter): { a: string; b: st
     case 'maxHr':
       return { a: v(r.a, fmt.hr), b: v(r.b, fmt.hr), diff: r.diff === null ? null : `${fmt.signed(r.diff)} bpm`, dir: Math.round(r.diff ?? 0) };
     case 'elevation':
+    case 'descent':
       return {
         a: v(r.a, fmt.elevation),
         b: v(r.b, fmt.elevation),
@@ -53,7 +54,8 @@ function cells(r: SummaryRow, sport: string, fmt: Formatter): { a: string; b: st
 
 /**
  * Both activities' totals next to each other with the difference A − B. Times and pace/speed/power show whether A was
- * better (arrow + color); heart rate, elevation and distance only differ, they are not better or worse.
+ * better (arrow + color); heart rate, elevation and distance only differ, they are not better or worse. Lift-served
+ * sports compare their descent instead of the elevation gain.
  */
 export function CompareSummary({
   a,
@@ -69,7 +71,7 @@ export function CompareSummary({
 }) {
   const { t } = useI18n();
   const fmt = useFormat();
-  const rows = summaryRows(a, b, common);
+  const rows = summaryRows(a, b, common, liftServed(sport));
   const pace = showsPace(sport);
   const label = (r: SummaryRow) =>
     r.key === 'commonTime'

@@ -33,7 +33,9 @@
   elevation / pace / heart-rate / cadence / power charts with section selection, splits, laps, HR zones, best efforts
   with medals, aerobic decoupling, efficiency factor, grade-adjusted pace, power (NP, IF, TSS, peaks), climbs,
   distributions, a comparison with similar activities, the route rank and segment efforts, a **Body** card with
-  readiness, sleep and recovery before and after the activity, and GPX export.
+  readiness, sleep and recovery before and after the activity, and GPX export. **Ski days** (alpine skiing,
+  snowboarding) show their descent and a **Runs & lifts** card, with the lift rides left out of climbing, distance
+  and moving time.
   **Compare two activities** on one map with a synchronized replay and the time gap over the distance, and create a
   **share image** (map, route, the stats you pick and small charts; privacy zones cut out).
 - **Progress over time**: weekly / monthly / yearly volume, year over year, period comparison, per-activity trends
@@ -44,9 +46,9 @@
 - **Consistency**: calendar heatmap with day details, daily / weekly / activity-ring streaks, a consistency score,
   active days per month, a weekday × hour punchcard and ring history; daily, weekly, monthly and yearly goals per
   sport (distance, time, calories, elevation, activities …) that fill in from your activities or are checked off by
-  hand, with on-track projection, history and suggestions; about 100 trophies (bronze / silver / gold) and monthly
-  challenges; a **review of every week and month** (by sport, day by day, records, goals, fitness and health) and a
-  Wrapped-style year in review.
+  hand, with on-track projection, history and suggestions; about 100 trophies (bronze / silver / gold; click one to
+  see everything that counts for it) and monthly challenges; a **review of every week and month** (by sport, day by
+  day, records, goals, fitness and health) and a Wrapped-style year in review.
 - **Maps**: personal heatmap with glow themes and time-lapse, explorer tiles (zoom 14 and 17, max square and max
   cluster), automatically detected recurring routes with time trends, and personal segments with leaderboards that
   are matched against all your activities.
