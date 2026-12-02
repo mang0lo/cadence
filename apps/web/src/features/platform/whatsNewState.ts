@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ImportHighlight, ImportJob, ImportSummary } from '@cadence/shared';
+import type { Achievement, ImportHighlight, ImportJob, ImportSummary } from '@cadence/shared';
 import { storage } from '@/lib/storage';
 
 const SEEN_KEY = 'cadence.whatsNew.seen';
@@ -34,11 +34,17 @@ export function summarySections<C>(
   });
 }
 
-/** Personal records (rank 1) and trophies of a summary, for the short sidebar note. */
-export function summaryCounts(s: ImportSummary): { records: number; trophies: number } {
+/**
+ * Personal records (rank 1) and trophies of a summary, for the short sidebar note. `trophies`: the ones the What's new
+ * card shows (those still earned now, see the consistency feature's useWhatsNewTrophies); else the summary's own.
+ */
+export function summaryCounts(
+  s: ImportSummary,
+  trophies?: readonly Pick<Achievement, 'key'>[],
+): { records: number; trophies: number } {
   return {
     records: s.highlights.filter((h) => h.kind === 'record' && h.data.rank === 1).length,
-    trophies: s.highlights.filter((h) => h.kind === 'trophy').length,
+    trophies: trophies?.length ?? s.highlights.filter((h) => h.kind === 'trophy').length,
   };
 }
 

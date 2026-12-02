@@ -1,32 +1,20 @@
 import { Link } from 'react-router';
 import { Award } from 'lucide-react';
-import type { Achievement, AchievementGroup, AchievementKind, AchievementTier } from '@cadence/shared';
 import { useFormat } from '@/lib/format';
 import { useI18n } from '@/lib/i18n';
 import type { WhatsNewProps } from '../../types';
+import { useWhatsNewTrophies } from '../whatsNew';
 import { Medallion, achievementIcon } from './Medallion';
 import { achievementDesc, achievementTitle, TrophyLink } from './TrophyParts';
 
-/** Trophies earned by the new activities (import summary). */
+/**
+ * Trophies earned by the new activities (import summary), as far as they still count: a trophy taken away since (the
+ * recompute after an update, a hidden activity) is left out, and the others link to a page that shows them earned.
+ */
 export default function WhatsNewTrophies({ items }: WhatsNewProps) {
   const { t, lang } = useI18n();
   const fmt = useFormat();
-  const trophies: Achievement[] = items
-    .filter((h) => h.kind === 'trophy')
-    .map((h) => ({
-      key: String(h.data.key),
-      group: h.data.group as AchievementGroup,
-      kind: h.data.kind as AchievementKind,
-      tier: h.data.tier as AchievementTier,
-      sport: (h.data.sport as string | null) ?? null,
-      threshold: Number(h.data.threshold),
-      name: (h.data.name as string | null) ?? null,
-      progress: Number(h.data.threshold),
-      earned: true,
-      earnedDay: (h.data.earnedDay as string | null) ?? null,
-      workout: h.workout ?? null,
-      isNew: true,
-    }));
+  const trophies = useWhatsNewTrophies(items);
   if (!trophies.length) return null;
   return (
     <section>

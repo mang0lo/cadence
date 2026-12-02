@@ -7,6 +7,7 @@ import type { AchievementKind, TrophyActivity, TrophyEntry, TrophyEntryUnit, Tro
 import {
   nextTrophyOffset,
   trophyEntryTotal,
+  trophyEmptyText,
   trophyEntryValue,
   trophyListTitle,
   trophyMoreCount,
@@ -92,23 +93,60 @@ describe('trophy list heading', () => {
     ['best_run', ['day', 'week']],
   ];
 
+  const noSport = { achievement: { sport: null } };
+  const langs = [
+    [tEn, 'en'],
+    [tDe, 'de'],
+  ] as const;
+  // the activities of a distance in one go are of the trophy's sport; the other lists are of every sport
+  const sportOf = (basis: TrophyListBasis, unit: TrophyEntryUnit) =>
+    unit === 'activity' && (basis === 'best' || basis === 'qualifying') ? 'ride' : null;
+
   it('has a heading in English and German for every list the server sends', () => {
     for (const [basis, units] of lists)
       for (const unit of units)
-        for (const t of [tEn, tDe]) {
-          const text = trophyListTitle(t, { basis, unit, total: 3, run: { start: '2026-01-01', end: '2026-01-03', length: 3 } });
-          expect(text, `${basis} ${unit}`).not.toMatch(/consistency\.|\{/);
+        for (const [t, lang] of langs) {
+          const run = { start: '2026-01-01', end: '2026-01-03', length: 3 };
+          const text = trophyListTitle(t, lang, { basis, unit, total: 3, run, achievement: { sport: sportOf(basis, unit) } });
+          expect(text, `${basis} ${unit}`).not.toMatch(/consistency\.|\{|\(\)/);
         }
   });
 
   it('counts the entries with the right plural', () => {
-    expect(trophyListTitle(tEn, { basis: 'counted', unit: 'activity', total: 1, run: null })).toBe('1 activity counts');
-    expect(trophyListTitle(tEn, { basis: 'counted', unit: 'activity', total: 1234, run: null })).toBe('1,234 activities count');
-    expect(trophyListTitle(tDe, { basis: 'counted', unit: 'activity', total: 1234, run: null })).toBe('1.234 Aktivitäten zählen');
-    expect(trophyListTitle(tDe, { basis: 'qualifying', unit: 'tri_day', total: 1, run: null })).toBe('1 Triathlon-Tag');
+    expect(trophyListTitle(tEn, 'en', { basis: 'counted', unit: 'activity', total: 1, run: null, ...noSport })).toBe('1 activity counts');
+    expect(trophyListTitle(tEn, 'en', { basis: 'counted', unit: 'activity', total: 1234, run: null, ...noSport })).toBe('1,234 activities count');
+    expect(trophyListTitle(tDe, 'de', { basis: 'counted', unit: 'activity', total: 1234, run: null, ...noSport })).toBe('1.234 Aktivitäten zählen');
+    expect(trophyListTitle(tDe, 'de', { basis: 'qualifying', unit: 'tri_day', total: 1, run: null, ...noSport })).toBe('1 Triathlon-Tag');
     const run = { start: '2026-01-05', end: '2026-01-12', length: 8 };
-    expect(trophyListTitle(tEn, { basis: 'earned_run', unit: 'day', total: 8, run })).toBe('The 8-day streak that earned it');
-    expect(trophyListTitle(tDe, { basis: 'best_run', unit: 'week', total: 1, run: { ...run, length: 1 } })).toBe('Deine bisher längste Serie: 1 Woche');
+    expect(trophyListTitle(tEn, 'en', { basis: 'earned_run', unit: 'day', total: 8, run, ...noSport })).toBe('The 8-day streak that earned it');
+    expect(trophyListTitle(tDe, 'de', { basis: 'best_run', unit: 'week', total: 1, run: { ...run, length: 1 }, ...noSport })).toBe(
+      'Deine bisher längste Serie: 1 Woche',
+    );
+  });
+
+  it('names the sport of the best attempt at a distance in one go (not the longest activity of all)', () => {
+    const best = { basis: 'best', unit: 'activity', total: 1, run: null, achievement: { sport: 'run' } } as const;
+    expect(trophyListTitle(tEn, 'en', best)).toBe('Your longest activity so far (Run)');
+    expect(trophyListTitle(tDe, 'de', best)).toBe('Deine bisher längste Aktivität (Lauf)');
+    const tri = { basis: 'best', unit: 'tri_day', total: 1, run: null, ...noSport } as const;
+    expect(trophyListTitle(tEn, 'en', tri)).toBe('Your best triathlon day so far');
+  });
+
+  it('says why a list is empty, with the sport of a distance in one go', () => {
+    const swim = { basis: 'best', unit: 'activity', achievement: { sport: 'swim' } } as const;
+    expect(trophyEmptyText(tEn, 'en', swim)).toBe('No activity (Swim) with a distance yet.');
+    expect(trophyEmptyText(tDe, 'de', swim)).toBe('Noch keine Aktivität (Schwimmen) mit Distanz.');
+    const tri = { basis: 'best', unit: 'tri_day', ...noSport } as const;
+    expect(trophyEmptyText(tEn, 'en', tri)).toBe('No swim, ride or run with a distance yet.');
+    expect(trophyEmptyText(tDe, 'de', tri)).toBe('Noch keine Schwimm-, Rad- oder Laufeinheit mit Distanz.');
+    expect(trophyEmptyText(tEn, 'en', { basis: 'counted', unit: 'activity', ...noSport })).toBe('Nothing counts for this trophy yet.');
+    expect(trophyEmptyText(tDe, 'de', { basis: 'best_run', unit: 'week', ...noSport })).toBe('Noch keine Serie.');
+    for (const [basis, units] of lists)
+      for (const unit of units)
+        for (const [t, lang] of langs) {
+          const text = trophyEmptyText(t, lang, { basis, unit, achievement: { sport: sportOf(basis, unit) } });
+          expect(text, `${basis} ${unit}`).not.toMatch(/consistency\.|\{|\(\)/);
+        }
   });
 
   it('explains the rule of every kind', () => {
@@ -134,6 +172,12 @@ describe('trophy list heading', () => {
     for (const kind of kinds)
       for (const t of [tEn, tDe]) expect(t(`consistency.trophy.rules.${kind}`), kind).not.toMatch(/consistency\./);
   });
+
+  it('says which activities are the legs of a triathlon day and that a leg counts up to its distance', () => {
+    // the best day of an Olympic triathlon with a 72 km ride is worth 40 km for the ride
+    expect(tEn('consistency.trophy.rules.triathlon')).toMatch(/legs are the day’s longest swim, ride and run.*up to its distance/);
+    expect(tDe('consistency.trophy.rules.triathlon')).toMatch(/längste Schwimm-, Rad- und Laufeinheit des Tages.*bis zu ihrer Distanz/);
+  });
 });
 
 describe('what makes an entry count', () => {
@@ -157,6 +201,12 @@ describe('what makes an entry count', () => {
     expect(trophyEntryValue('double_move', entry({ value: 2.1 }), de, 'de')).toMatch(/^210\s%$/);
     for (const kind of ['activities', 'daily_streak', 'weekly_streak', 'weekend_warrior', 'perfect_week', 'challenges'] as const)
       expect(trophyEntryValue(kind, entry({ value: null, activities: [activity('2026-01-01', '10:00', 60)] }), en, 'en'), kind).toBeNull();
+  });
+
+  it('names the leg of a multisport workout that counts', () => {
+    expect(tEn('consistency.trophy.leg', { sport: 'Ride' })).toBe('Ride leg');
+    // the sport labels are nouns of the activity ("Radfahrt"): "Teilstrecke Radfahrt" read awkwardly
+    expect(tDe('consistency.trophy.leg', { sport: 'Radfahrt' })).toBe('Teilstrecke: Radfahrt');
   });
 
   it('adds up distances and climbing, rounded down so a total never shows the target before reaching it', () => {

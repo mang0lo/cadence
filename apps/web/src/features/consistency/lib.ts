@@ -7,6 +7,7 @@ import {
   goalMetricsFor,
   liftServed,
   reviewKeyOf,
+  type Achievement,
   type AchievementKind,
   type CalendarDay,
   type GoalInput,
@@ -459,19 +460,41 @@ export function trophyPagesAgree(pages: Pick<TrophyDetail, 'total' | 'earningInd
   return pages.every((p) => p.total === pages[0]!.total && p.earningIndex === pages[0]!.earningIndex);
 }
 
-/** Heading of a trophy's list: what the entries are and why they are listed. */
-export function trophyListTitle(t: TFunction, d: Pick<TrophyDetail, 'unit' | 'basis' | 'total' | 'run'>): string {
+type TrophyList = Pick<TrophyDetail, 'unit' | 'basis'> & { achievement: Pick<Achievement, 'sport'> };
+
+/** The trophy's sport for the texts of its list ('' for trophies of every sport). */
+const trophySport = (d: TrophyList, lang: Lang): string => (d.achievement.sport ? sportLabel(d.achievement.sport, lang) : '');
+
+/**
+ * Heading of a trophy's list: what the entries are and why they are listed. The best attempt at a distance in one go
+ * is the longest activity of the trophy's sport, so the heading names it.
+ */
+export function trophyListTitle(t: TFunction, lang: Lang, d: TrophyList & Pick<TrophyDetail, 'total' | 'run'>): string {
   switch (d.basis) {
     case 'counted':
       return t(`consistency.trophy.list.counted.${d.unit}`, { count: d.total });
     case 'qualifying':
       return t(`consistency.trophy.list.qualifying.${d.unit}`, { count: d.total });
     case 'best':
-      return t(`consistency.trophy.list.best.${d.unit}`);
+      return t(`consistency.trophy.list.best.${d.unit}`, { sport: trophySport(d, lang) });
     case 'earned_run':
       return t(`consistency.trophy.list.earnedRun.${d.unit}`, { count: d.run?.length ?? d.total });
     case 'best_run':
       return t(`consistency.trophy.list.bestRun.${d.unit}`, { count: d.run?.length ?? 0 });
+  }
+}
+
+/** What an empty list of a trophy says: nothing counts yet, no streak yet, or no activity of its sport with a distance. */
+export function trophyEmptyText(t: TFunction, lang: Lang, d: TrophyList): string {
+  switch (d.basis) {
+    case 'counted':
+      return t('consistency.trophy.empty.counted');
+    case 'qualifying':
+    case 'best':
+      return t(`consistency.trophy.empty.best.${d.unit}`, { sport: trophySport(d, lang) });
+    case 'earned_run':
+    case 'best_run':
+      return t('consistency.trophy.empty.run');
   }
 }
 

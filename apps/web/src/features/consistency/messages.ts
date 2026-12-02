@@ -383,7 +383,7 @@ export const messages: Dictionary = {
       challengesNote: 'Completed monthly challenges count here, not single activities.',
       empty: {
         counted: 'Nothing counts for this trophy yet.',
-        best: 'No activity with a distance yet.',
+        best: { activity: 'No activity ({sport}) with a distance yet.', tri_day: 'No swim, ride or run with a distance yet.' },
         run: 'No streak yet.',
       },
       list: {
@@ -398,7 +398,7 @@ export const messages: Dictionary = {
           activity: { one: '{count} activity reaches the distance', other: '{count} activities reach the distance' },
           tri_day: { one: '{count} triathlon day', other: '{count} triathlon days' },
         },
-        best: { activity: 'Your longest activity so far', tri_day: 'Your best triathlon day so far' },
+        best: { activity: 'Your longest activity so far ({sport})', tri_day: 'Your best triathlon day so far' },
         earnedRun: { day: 'The {count}-day streak that earned it', week: 'The {count}-week streak that earned it' },
         bestRun: {
           day: { one: 'Your longest streak so far: {count} day', other: 'Your longest streak so far: {count} days' },
@@ -422,7 +422,8 @@ export const messages: Dictionary = {
         perfect_week: 'Weeks in which you closed all three rings every day, starting on your first day of the week.',
         double_move: 'Days on which you reached at least 200 % of your Move goal.',
         challenges: 'Every monthly challenge you completed.',
-        triathlon: 'Days with a swim, a ride and a run of these distances — separate activities or one multisport workout.',
+        triathlon:
+          'Days with a swim, a ride and a run of these distances — separate activities or one multisport workout. The legs are the day’s longest swim, ride and run, each counting up to its distance.',
       },
     },
     challenges: {
@@ -963,7 +964,7 @@ export const messages: Dictionary = {
       notEarned: 'Noch nicht verdient',
       earning: 'Trophäe verdient',
       soFar: 'bisher {value}',
-      leg: 'Teilstrecke {sport}',
+      leg: 'Teilstrecke: {sport}',
       showEarning: 'Zeigen, wo du sie verdient hast',
       showMore: '{count} weitere zeigen',
       shownOf: '{shown} von {total}',
@@ -972,7 +973,7 @@ export const messages: Dictionary = {
       challengesNote: 'Hier zählen geschaffte Monats-Challenges, nicht einzelne Aktivitäten.',
       empty: {
         counted: 'Für diese Trophäe zählt noch nichts.',
-        best: 'Noch keine Aktivität mit Distanz.',
+        best: { activity: 'Noch keine Aktivität ({sport}) mit Distanz.', tri_day: 'Noch keine Schwimm-, Rad- oder Laufeinheit mit Distanz.' },
         run: 'Noch keine Serie.',
       },
       list: {
@@ -987,7 +988,7 @@ export const messages: Dictionary = {
           activity: { one: '{count} Aktivität erreicht die Distanz', other: '{count} Aktivitäten erreichen die Distanz' },
           tri_day: { one: '{count} Triathlon-Tag', other: '{count} Triathlon-Tage' },
         },
-        best: { activity: 'Deine bisher längste Aktivität', tri_day: 'Dein bisher bester Triathlon-Tag' },
+        best: { activity: 'Deine bisher längste Aktivität ({sport})', tri_day: 'Dein bisher bester Triathlon-Tag' },
         earnedRun: { day: 'Die {count}-Tage-Serie, mit der du sie verdient hast', week: 'Die {count}-Wochen-Serie, mit der du sie verdient hast' },
         bestRun: {
           day: { one: 'Deine bisher längste Serie: {count} Tag', other: 'Deine bisher längste Serie: {count} Tage' },
@@ -1011,7 +1012,8 @@ export const messages: Dictionary = {
         perfect_week: 'Wochen, in denen du jeden Tag alle drei Ringe geschlossen hast, ab deinem ersten Wochentag gerechnet.',
         double_move: 'Tage, an denen du mindestens 200 % deines Bewegungsziels erreicht hast.',
         challenges: 'Alle Monats-Challenges, die du geschafft hast.',
-        triathlon: 'Tage mit Schwimmen, Radfahren und Laufen über diese Distanzen – einzeln oder als ein Multisport-Training.',
+        triathlon:
+          'Tage mit Schwimmen, Radfahren und Laufen über diese Distanzen – einzeln oder als ein Multisport-Training. Die Teilstrecken sind die längste Schwimm-, Rad- und Laufeinheit des Tages; jede zählt bis zu ihrer Distanz.',
       },
     },
     challenges: {
