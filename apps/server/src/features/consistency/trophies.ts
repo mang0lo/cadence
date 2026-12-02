@@ -259,6 +259,13 @@ export function ensureAchievements(db: Db, athleteId: number): void {
   recomputeAchievements(db, athleteId, nowSec(), { initial: true, provisional: upgrading(db, athleteId) });
 }
 
+/**
+ * The stored trophies are provisional (call ensureAchievements first): computed from values the upgrade derive is about
+ * to change, again on every read. The responses with trophies say so, and the web loads such a view again each time it
+ * is opened.
+ */
+export const achievementsProvisional = (db: Db, athleteId: number): boolean => !!readMeta(db, athleteId)?.provisional;
+
 /** "Delete all data" empties consistency_achievements (Feature.onReset): the state of the cache goes with it. */
 export function resetAchievements(db: Db, athleteId: number): void {
   run(db, 'DELETE FROM settings WHERE athlete_id = ? AND key = ?', [athleteId, META_KEY]);
@@ -315,6 +322,7 @@ export function readAchievements(db: Db, athleteId: number, fromDay?: string, to
 
 export function trophiesResponse(db: Db, athleteId: number, today?: string): TrophiesResponse {
   ensureAchievements(db, athleteId);
+  const provisional = achievementsProvisional(db, athleteId);
   const days = resolveDays(db, athleteId, today);
   const achievements = readAchievements(db, athleteId);
   const tiers = Object.fromEntries(
@@ -340,6 +348,7 @@ export function trophiesResponse(db: Db, athleteId: number, today?: string): Tro
       history: months.slice(0, -1).reverse(),
       completedTotal: months.reduce((s, m) => s + m.completed, 0),
     },
+    ...(provisional ? { provisional: true } : {}),
   };
 }
 
@@ -350,6 +359,7 @@ export function trophiesResponse(db: Db, athleteId: number, today?: string): Tro
  */
 export function trophyDetail(db: Db, athleteId: number, key: string, page: { limit: number; offset: number }): TrophyDetail | null {
   ensureAchievements(db, athleteId);
+  const provisional = achievementsProvisional(db, athleteId);
   const h = loadHistory(db, athleteId);
   const def = buildCatalog({ sports: h.sports, hasRings: h.hasRings }).find((d) => d.key === key);
   if (!def) return null;
@@ -398,6 +408,7 @@ export function trophyDetail(db: Db, athleteId: number, key: string, page: { lim
     total: c.entries.length,
     limit: page.limit,
     offset: page.offset,
+    ...(provisional ? { provisional: true } : {}),
   };
 }
 

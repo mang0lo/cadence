@@ -30,7 +30,7 @@ import {
 import { localParts, minDay, TZ_MARGIN_S, utcMidnight } from './days';
 import type { DailyRow } from './goals';
 import { longestRunWithin, longestWeekRunWithin } from './streaks';
-import { ensureAchievements, readAchievements } from './trophies';
+import { achievementsProvisional, ensureAchievements, readAchievements } from './trophies';
 
 /** Headline distances shown as "fastest of the year". */
 const FASTEST: Record<string, string[]> = {
@@ -401,6 +401,7 @@ export function yearReview(db: Db, athleteId: number, year: number, today?: stri
     streaks: { daily, weekly },
     rings,
     trophies: readAchievements(db, athleteId, from, to),
+    ...(achievementsProvisional(db, athleteId) ? { provisional: true } : {}),
     health: healthSummary(db, athleteId, [from, end], [prevFrom, prevTo]),
   };
 }

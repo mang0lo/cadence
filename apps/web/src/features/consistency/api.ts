@@ -1,6 +1,6 @@
 /** Data hooks of the consistency feature. Query keys start with 'consistency' (invalidated after imports). */
-import { infiniteQueryOptions, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
-import { useCallback } from 'react';
+import { infiniteQueryOptions, useInfiniteQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
+import { useCallback, useEffect } from 'react';
 import type {
   CalendarResponse,
   ConsistencyOverview,
@@ -10,7 +10,6 @@ import type {
   GoalCheckResult,
   GoalInput,
   GoalsResponse,
-  ImportJob,
   PeriodReview,
   PunchcardResponse,
   ReviewPeriod,
@@ -21,7 +20,8 @@ import type {
 } from '@cadence/shared';
 import { api, useApi } from '@/lib/api';
 import { todayKey } from '@/lib/time';
-import { nextTrophyOffset, TROPHY_PAGE } from './lib';
+import { agreeingTrophyPages, nextTrophyOffset, TROPHY_PAGE } from './lib';
+import { trophiesStaleTime } from './whatsNew';
 
 export function useOverview() {
   return useApi<ConsistencyOverview>(['consistency', 'overview'], '/consistency/overview', { today: todayKey() });
@@ -53,8 +53,8 @@ export function useGoals() {
 // in a small module of its own, which the app shell's What's new note imports
 export { useTrophies } from './whatsNew';
 
-/** The query behind useTrophy (`changing`: a job is queued or running, so the trophy's list can change meanwhile). */
-export const trophyQuery = (key: string | undefined, changing = false) =>
+/** The query behind useTrophy. */
+export const trophyQuery = (key: string | undefined) =>
   infiniteQueryOptions({
     queryKey: ['consistency', 'trophy', key],
     queryFn: ({ pageParam, signal }) =>
@@ -68,33 +68,54 @@ export const trophyQuery = (key: string | undefined, changing = false) =>
     // server. The list changes only with the data, and every change of it invalidates this key: the end of a job
     // (import, sync, rebuild; useImportJobs), a new name, sport or hidden flag of an activity (patchOutdates), a
     // setting the server computes with (the first day of the week; isStaleAfter), login and "Delete all data" (every
-    // query); a restored backup reloads the app. While a job runs, every batch it commits (an import, the recompute
-    // after an update) can change the list before the job ends: coming back to the trophy then loads it again, so it
-    // agrees with the Trophies page or the review it is opened from.
-    staleTime: changing ? 0 : Infinity,
+    // query); a restored backup reloads the app. Except while the trophies are provisional (the recompute after an
+    // update; TrophyDetail.provisional): every batch it commits changes them, and the Trophies page and the reviews then
+    // load again each time they are opened (trophiesStaleTime), so the trophy does too. An import changes the trophies
+    // of those views only in its trophy step, so a list loaded before it stays until its end reloads every view.
+    staleTime: (query) => (query.state.data?.pages.some((p) => p.provisional) ? 0 : Infinity),
   });
+
+/**
+ * Drops the loaded pages of a trophy's list that belong to another list than the first one (agreeingTrophyPages): a
+ * reload loads the pages shown again one after another, and a change of the history between two of them (a batch of a
+ * running job) leaves pages of two lists. Nothing happens while they agree or the query waits for a reload.
+ */
+export function keepAgreeingTrophyPages(client: QueryClient, key: string | undefined) {
+  const { queryKey } = trophyQuery(key);
+  const state = client.getQueryState(queryKey);
+  if (!state?.data || state.isInvalidated) return;
+  const kept = agreeingTrophyPages(state.data);
+  if (kept !== state.data) client.setQueryData(queryKey, kept, { updatedAt: state.dataUpdatedAt });
+}
 
 /** A trophy and what counts for it, TROPHY_PAGE entries per page (`fetchNextPage` loads more). */
 export function useTrophy(key: string | undefined) {
-  // a job queued or running, from the list the app shell polls (useImportJobs): read at render without subscribing,
-  // as it counts when the trophy is opened (a refetch on mount)
-  const jobs = useQueryClient().getQueryData<ImportJob[]>(['core', 'import-jobs']);
-  return useInfiniteQuery(trophyQuery(key, !!jobs?.some((j) => j.status === 'queued' || j.status === 'running')));
+  const client = useQueryClient();
+  const q = useInfiniteQuery(trophyQuery(key));
+  // after a reload (a job's end, a visit while the trophies are provisional, Retry): only pages of one list
+  useEffect(() => {
+    if (!q.isFetching) keepAgreeingTrophyPages(client, key);
+  }, [client, key, q.isFetching, q.data]);
+  return q;
 }
 
 export function useYearReview(year: number | null) {
-  return useApi<YearReview>(['consistency', 'year', year], year ? `/consistency/year/${year}` : '/consistency/year', {
-    today: todayKey(),
-  });
+  return useApi<YearReview>(
+    ['consistency', 'year', year],
+    year ? `/consistency/year/${year}` : '/consistency/year',
+    { today: todayKey() },
+    { staleTime: (q) => trophiesStaleTime(q.state.data?.provisional) },
+  );
 }
 
 /** A week or month in review (`key` null: the latest finished one); without a period nothing is fetched. */
 export function usePeriodReview(period: ReviewPeriod | null, key: string | null) {
-  return useApi<PeriodReview>(['consistency', 'review', period, key], period ? '/consistency/review' : null, {
-    period: period ?? undefined,
-    key: key ?? undefined,
-    today: todayKey(),
-  });
+  return useApi<PeriodReview>(
+    ['consistency', 'review', period, key],
+    period ? '/consistency/review' : null,
+    { period: period ?? undefined, key: key ?? undefined, today: todayKey() },
+    { staleTime: (q) => trophiesStaleTime(q.state.data?.provisional) },
+  );
 }
 
 /** The athlete's sports (for goal forms). */

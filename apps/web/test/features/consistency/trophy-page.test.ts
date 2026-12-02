@@ -32,7 +32,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { InfiniteQueryObserver, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter, Route, Routes } from 'react-router';
 import type { TrophyDetail } from '@cadence/shared';
-import { trophyQuery } from '@/features/consistency/api';
+import { keepAgreeingTrophyPages, trophyQuery } from '@/features/consistency/api';
 import { messages as consistencyMessages } from '@/features/consistency/messages';
 import TrophyPage from '@/features/consistency/pages/TrophyPage';
 import { queryClient as appClient } from '@/lib/api';
@@ -229,6 +229,35 @@ describe('trophy page: the list changes on the server between two pages', () => 
     leave();
     expect(server.offsets).toEqual([0, 50, 100]);
     expect(v.listed).toEqual(range(1, 150));
+  });
+
+  it('a reload whose pages come from two lists keeps those of the first, and "Show more" loads the new list', async () => {
+    server.list = range(1, 150);
+    server.earningIndex = 120;
+    const client = newClient();
+    const leave = await open(client);
+    await click(client, /^Show 50 more$/);
+    await click(client, /^Show where you earned it$/);
+    expect(view(client).listed).toEqual(range(1, 150));
+    server.after = (offset) => {
+      // a batch of a running job lands while the pages load again: an activity of the first page no longer counts
+      if (offset === 0) server.list = server.list.filter((id) => id !== 7);
+    };
+    // a reload of every page shown (the end of a job, a visit while the trophies are provisional, Retry)
+    await client.invalidateQueries();
+    await settled(client);
+    server.after = () => {};
+    // what useTrophy does once the reload is done (an effect: not run without a DOM)
+    keepAgreeingTrophyPages(client, KEY);
+    const kept = view(client);
+    expect(kept.listed).toEqual(range(1, 50));
+    expect(kept.text).toContain('50 of 150');
+    await click(client, /^Show 50 more$/);
+    const v = view(client);
+    leave();
+    // the next page came from the new list: everything shown was loaded again, every entry once
+    expect(v.listed).toEqual(server.list.slice(0, 100));
+    expect(v.text).toContain('100 of 149');
   });
 
   it('"Show where you earned it" loads the list again when it changes on the way (no two lists mixed)', async () => {

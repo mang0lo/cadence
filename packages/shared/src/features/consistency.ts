@@ -471,6 +471,11 @@ export interface TrophiesResponse {
     /** All completed challenges ever. */
     completedTotal: number;
   };
+  /**
+   * The trophies are provisional: workouts wait for the recompute after an update, and every read computes them again
+   * from the values so far (a view of them loads again each time it is opened). Absent otherwise.
+   */
+  provisional?: boolean;
 }
 
 /**
@@ -533,6 +538,8 @@ export interface TrophyDetail extends Page<TrophyEntry> {
   run: { start: string; end: string; length: number } | null;
   /** Position of the entry that earned the trophy in the whole list (null: not earned). */
   earningIndex: number | null;
+  /** Computed while the trophies are provisional (TrophiesResponse.provisional). Absent otherwise. */
+  provisional?: boolean;
 }
 
 // ---------------------------------------------------------------------------
@@ -645,6 +652,8 @@ export interface YearReview {
   streaks: { daily: YearStreak | null; weekly: YearStreak | null };
   rings: { days: number; move: number; exercise: number; stand: number; all: number } | null;
   trophies: Achievement[];
+  /** `trophies` are provisional (TrophiesResponse.provisional). Absent otherwise. */
+  provisional?: boolean;
   health: YearHealth;
 }
 
@@ -832,6 +841,8 @@ export interface PeriodReview {
   /** Personal records and medals of the period's best efforts (rank at the time), best rank first. */
   efforts: PeriodEffort[];
   trophies: Achievement[];
+  /** `trophies` are provisional (TrophiesResponse.provisional). Absent otherwise. */
+  provisional?: boolean;
   /** Explorer tiles (zoom 14) and squadratinhos (zoom 17) visited for the first time. */
   explorerTiles: { tiles: number; squadratinhos: number };
   /** Goals of the period's length and daily goals, in the athlete's order. */

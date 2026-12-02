@@ -11,6 +11,7 @@ import { runDerive } from '../src/derive/run';
 import { ACHIEVEMENTS_VERSION } from '../src/features/consistency/achievements';
 import { weekStartOfAthlete } from '../src/features/consistency/data';
 import { periodReview } from '../src/features/consistency/review';
+import { yearReview } from '../src/features/consistency/year';
 import {
   readAchievements,
   recomputeAchievements,
@@ -282,6 +283,26 @@ describe('trophies after an update that re-derives every workout', () => {
       day: trophyDetail(db, 1, a.key, { limit: 1, offset: 0 })!.achievement.earnedDay,
     }));
     expect(live.filter((a) => a.day !== review.find((r) => r.key === a.key)!.earnedDay)).toEqual([]);
+    db.close();
+  }, 120_000);
+
+  it('says provisional on every trophy view while workouts of the older derivation are left, and not after', async () => {
+    const db = oldState();
+    // the Trophies page, a trophy's page, the month and the year in review (the web loads them again on every visit)
+    const flags = () =>
+      [
+        trophiesResponse(db, 1, TODAY),
+        trophyDetail(db, 1, ALPINE_100K, { limit: 1, offset: 0 })!,
+        periodReview(db, 1, 'month', '2026-02', TODAY),
+        yearReview(db, 1, 2026, TODAY),
+      ].map((r) => ('provisional' in r ? r.provisional : 'absent'));
+    expect(flags()).toEqual([true, true, true, true]);
+    await deriveUpToTrophies(db);
+    expect(outdated(db)).toBe(0);
+    expect(flags()).toEqual(['absent', 'absent', 'absent', 'absent']);
+    // an import's workouts, not derived yet, change the stored trophies only in its trophy step: nothing provisional
+    run(db, 'UPDATE workouts SET derived_version = 0 WHERE id = (SELECT MIN(id) FROM workouts WHERE athlete_id = 1)');
+    expect(flags()).toEqual(['absent', 'absent', 'absent', 'absent']);
     db.close();
   }, 120_000);
 

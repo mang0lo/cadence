@@ -32,9 +32,9 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
 - **Triathlon trophies**: the activity that earned one is the first of the triathlon's legs (the day's longest swim,
   ride and run), no longer a shorter swim, ride or run before it (such as a warm-up).
 - **Trophies after an update**: while Cadence recomputes your activities in the background after an update, the Trophies
-  page, the reviews and a trophy's own page show every trophy the same way, and a trophy that only the recomputed values
-  reach is never marked as new or announced in *What's new* — also when you looked at your trophies or a review
-  meanwhile, or cancelled the recomputation and imported afterwards.
+  page, the reviews and a trophy's own page show every trophy as far as the recompute has come when you open them, and
+  a trophy that only the recomputed values reach is never marked as new or announced in *What's new* — also when you
+  looked at your trophies or a review meanwhile, or cancelled the recomputation and imported afterwards.
 - **What's new** shows only the trophies of the last import that you still have, and the sidebar note counts the same
   ones: after the recompute for lift rides, a climbing trophy reached only on lifts is no longer announced.
 - **COROS**: when a sync brings ring days that close a ring (or open one again), the Trophies page and the week, month

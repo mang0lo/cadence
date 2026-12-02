@@ -460,6 +460,21 @@ export function trophyPagesAgree(pages: Pick<TrophyDetail, 'total' | 'earningInd
   return pages.every((p) => p.total === pages[0]!.total && p.earningIndex === pages[0]!.earningIndex);
 }
 
+/**
+ * The loaded pages of a trophy's list that agree with the first one (trophyPagesAgree), the same object when all do. A
+ * reload loads the pages shown again one after another, each from the history at its time: after a change between two
+ * of them (a batch of a running job) the later ones belong to another list and are dropped; "Show more" loads them
+ * again and checks them.
+ */
+export function agreeingTrophyPages<P extends Pick<TrophyDetail, 'total' | 'earningIndex'>, Q>(data: {
+  pages: P[];
+  pageParams: Q[];
+}): { pages: P[]; pageParams: Q[] } {
+  const first = data.pages[0];
+  const n = first ? data.pages.findIndex((p) => !trophyPagesAgree([first, p])) : -1;
+  return n < 0 ? data : { pages: data.pages.slice(0, n), pageParams: data.pageParams.slice(0, n) };
+}
+
 type TrophyList = Pick<TrophyDetail, 'unit' | 'basis'> & { achievement: Pick<Achievement, 'sport'> };
 
 /** The trophy's sport for the texts of its list ('' for trophies of every sport). */

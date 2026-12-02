@@ -77,10 +77,13 @@ export const api = {
   delete: <T>(path: string, body?: unknown) => request<T>('DELETE', path, body),
 };
 
+/** How long a query's data counts as fresh by default (the app's QueryClient). */
+export const DEFAULT_STALE_MS = 60_000;
+
 export const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
-      staleTime: 60_000,
+      staleTime: DEFAULT_STALE_MS,
       refetchOnWindowFocus: false,
       // client errors (4xx) are final; server errors and no answer at all (status 0) are tried again
       retry: (count, err) => !(err instanceof ApiError && err.status >= 400 && err.status < 500) && count < 2,

@@ -11,12 +11,24 @@ import type {
   ImportHighlight,
   TrophiesResponse,
 } from '@cadence/shared';
-import { useApi } from '@/lib/api';
+import { DEFAULT_STALE_MS, useApi } from '@/lib/api';
 import { todayKey } from '@/lib/time';
+
+/**
+ * How long a response with trophies stays fresh: no time while they are provisional (the recompute after an update;
+ * TrophiesResponse.provisional), so the Trophies page, the reviews and a trophy's page load again each time they are
+ * opened and show the same; otherwise the app's default.
+ */
+export const trophiesStaleTime = (provisional: boolean | undefined): number => (provisional ? 0 : DEFAULT_STALE_MS);
 
 /** The athlete's trophies (`enabled` false: nothing is loaded). */
 export function useTrophies(enabled = true) {
-  return useApi<TrophiesResponse>(['consistency', 'trophies'], enabled ? '/consistency/trophies' : null, { today: todayKey() });
+  return useApi<TrophiesResponse>(
+    ['consistency', 'trophies'],
+    enabled ? '/consistency/trophies' : null,
+    { today: todayKey() },
+    { staleTime: (q) => trophiesStaleTime(q.state.data?.provisional) },
+  );
 }
 
 /** A trophy of an import summary as the import stored it (earned then). */

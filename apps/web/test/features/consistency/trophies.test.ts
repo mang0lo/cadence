@@ -5,6 +5,7 @@
 import { describe, expect, it } from 'vitest';
 import type { AchievementKind, TrophyActivity, TrophyEntry, TrophyEntryUnit, TrophyListBasis } from '@cadence/shared';
 import {
+  agreeingTrophyPages,
   nextTrophyOffset,
   trophyEntryTotal,
   trophyEmptyText,
@@ -81,6 +82,24 @@ describe('trophy page address and paging', () => {
     // the same number of entries, but another one earned the trophy
     expect(trophyPagesAgree([{ total: 120, earningIndex: 9 }, { total: 120, earningIndex: 10 }])).toBe(false);
     expect(trophyPagesAgree([{ total: 3, earningIndex: null }, { total: 3, earningIndex: 0 }])).toBe(false);
+  });
+
+  it('keeps the pages of the first list after a reload that loaded later pages from another one', () => {
+    const page = (total: number, earningIndex: number | null = 9) => ({ total, earningIndex });
+    const agree = { pages: [page(120), page(120), page(120)], pageParams: [0, 50, 100] };
+    expect(agreeingTrophyPages(agree)).toBe(agree);
+    const none = { pages: [], pageParams: [] };
+    expect(agreeingTrophyPages(none)).toBe(none);
+    // a batch committed after the second page: the third one belongs to the new list
+    expect(agreeingTrophyPages({ pages: [page(120), page(120), page(121)], pageParams: [0, 50, 100] })).toEqual({
+      pages: [page(120), page(120)],
+      pageParams: [0, 50],
+    });
+    // right after the first page: only it is kept, also when a later page happens to agree with it again
+    expect(agreeingTrophyPages({ pages: [page(120), page(119, 8), page(120)], pageParams: [0, 50, 100] })).toEqual({
+      pages: [page(120)],
+      pageParams: [0],
+    });
   });
 });
 

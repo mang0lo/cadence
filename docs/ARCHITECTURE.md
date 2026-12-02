@@ -176,7 +176,7 @@ Version constants make stored results stale when their computation changes; bump
   `consistency-trophy-oracle.test.ts` checks both against its own plain reading of the rules (`expected`, change it
   too) on random histories. Stored results also note the `DERIVE_VERSION` they come from: while workouts of an older
   one wait for the upgrade derive, a read's recompute is provisional (repeated on every read, never the baseline for
-  new trophies).
+  new trophies), and the responses with trophies say `provisional`: the web loads such a view again on every visit.
 
 ## Import and derive
 
