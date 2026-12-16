@@ -262,8 +262,8 @@ builds the DMG, the Linux and Windows apps and the `ghcr.io/mang0lo/cadence` ima
 - Regions (states, provinces) next to countries, and your own tags on activities
 - Apply privacy zones to GPX exports (share images already use them)
 
-Proposals for the next versions — a sleep score, readiness around every activity, hands-free imports, everyday health
-goals, gear and more — are ranked with their reasons in [docs/IDEAS.md](docs/IDEAS.md).
+Proposals for the next versions — hands-free imports, everyday health goals, gear, perceived effort, a training
+calendar and more — are ranked with their reasons in [docs/IDEAS.md](docs/IDEAS.md).
 
 ## License
 
