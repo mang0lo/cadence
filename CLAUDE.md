@@ -30,3 +30,7 @@ server + web UI — that also runs as a Docker server.
 - Code style: match the surrounding code and format only the lines you change. Never run Prettier (`npm run format`)
   on whole files: most files are not Prettier-formatted, so it would bury the change in unrelated edits.
 - Never commit health data (`data/`, `*.zip`, `*.db` are git-ignored).
+- Never read, copy, query or analyse the user's real data in any context — no session, subagent, workflow, script or
+  brief: not the data folder (e.g. `~/Library/Application Support/Cadence`, `cadence.db`), not their Apple Health
+  exports or FIT files, not even a read-only copy. Use the sample data (`npm run sample`) and synthetic fixtures; when
+  real numbers would help, give the user a command to run themselves.
