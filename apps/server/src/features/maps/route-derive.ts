@@ -137,6 +137,15 @@ export function clusterRoutes(db: Db, athleteId: number, changed: Set<number> | 
       const old = oldAssign.get(workoutId);
       if (old != null) touched.add(old);
     }
+    inheritNames(
+      db,
+      athleteId,
+      assignment,
+      oldAssign,
+      idOf,
+      new Set([...reps.keys(), ...reuse.values()]),
+      (oldId, workoutId) => oldSport.get(oldId) === sportOf.get(workoutId),
+    );
     // marked for the refresh (see deleteShapes) together with the new assignment: the refresh runs in a transaction
     // of its own, and when it fails or never runs (the app quit in between) the next derive still catches up on these
     run(
@@ -146,6 +155,54 @@ export function clusterRoutes(db: Db, athleteId: number, changed: Set<number> | 
     );
   });
   refreshRoutes(db, athleteId, full ? undefined : touched);
+}
+
+/**
+ * A renamed route that disappears because its workouts joined another route of the same sport (several fragments of
+ * one course merging after a better matching) hands its name to the route that got most of them, unless that one has
+ * a name of its own. `kept` = the old routes that stay (they keep their own names); all others lose their members.
+ */
+function inheritNames(
+  db: Db,
+  athleteId: number,
+  assignment: Map<number, number>,
+  oldAssign: Map<number, number | null>,
+  idOf: Map<number, number>,
+  kept: Set<number>,
+  sameSport: (oldRouteId: number, workoutId: number) => boolean,
+): void {
+  const named = new Map(
+    all<{ id: number; custom_name: string }>(
+      db,
+      'SELECT id, custom_name FROM maps_routes WHERE athlete_id = ? AND custom_name IS NOT NULL',
+      [athleteId],
+    ).map((r) => [r.id, r.custom_name]),
+  );
+  if (!named.size) return;
+  const shares = new Map<number, Map<number, number>>(); // dropped named route → (its heir → workouts)
+  for (const [workoutId, routeId] of assignment) {
+    const old = oldAssign.get(workoutId);
+    if (old == null || kept.has(old) || !named.has(old) || !sameSport(old, workoutId)) continue;
+    const id = routeId < 0 ? idOf.get(routeId)! : routeId;
+    let m = shares.get(old);
+    if (!m) shares.set(old, (m = new Map()));
+    m.set(id, (m.get(id) ?? 0) + 1);
+  }
+  const heirs = [...shares].map(([old, m]) => {
+    const [heir, n] = [...m].sort((a, b) => b[1] - a[1] || a[0] - b[0])[0]!;
+    return { old, heir, n };
+  });
+  // the biggest share first; a route takes over one name only
+  heirs.sort((a, b) => b.n - a.n || a.old - b.old);
+  for (const { old, heir } of heirs) {
+    if (named.has(heir)) continue;
+    named.set(heir, named.get(old)!);
+    run(db, 'UPDATE maps_routes SET custom_name = ? WHERE id = ? AND athlete_id = ?', [
+      named.get(old)!,
+      heir,
+      athleteId,
+    ]);
+  }
 }
 
 const median = (v: number[]): number => {

@@ -10,8 +10,10 @@ import type { DeriveChanges, DeriveContext } from '../features/types';
  *    start, hard repetitions with standing recoveries.
  * 5: lift rides of alpine skiing and snowboarding (WorkoutStreams.lifts) are neither climbing, moving time nor distance;
  *    their elevation loss is the descent of the runs.
+ * 6: recurring routes matched by start, end and a corridor that widens with the length (denser route signatures), so
+ *    rides of one course on another side of the road or started a little later no longer split it.
  */
-export const DERIVE_VERSION = 5;
+export const DERIVE_VERSION = 6;
 /** Version of the gzip JSON stored in workout_streams. */
 export const STREAMS_VERSION = 1;
 

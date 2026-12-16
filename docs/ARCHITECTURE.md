@@ -161,7 +161,7 @@ registration order — and recorded in `_migrations`; ids (`<feature>_<nnn>_<wha
 
 Version constants make stored results stale when their computation changes; bump the right one:
 
-- `DERIVE_VERSION` (`derive/context.ts`, now 5): workouts derived by an older version are added to every derive, and
+- `DERIVE_VERSION` (`derive/context.ts`, now 6): workouts derived by an older version are added to every derive, and
   the server queues a full rebuild at startup (`origin: 'upgrade'`).
 - `STREAMS_VERSION` (`derive/context.ts`): format of `workout_streams`.
 - `EFFORT_VERSION` (`derive/effort.ts`): part of the stored effort basis (`core.effortBasis`); a change recomputes zones
