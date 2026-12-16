@@ -12,10 +12,11 @@ refer to the synthetic two-year export of `npm run sample`.
 
 **Done in 1.1.0**: ideas 1, 2, 7 and 8 (see the [CHANGELOG](../CHANGELOG.md)).
 
-**Asked for and done after 1.2.0** (not ranked here): a custom time range on the Heart, Body and metric pages. A small
-follow-up would be the same range on the Sleep and Readiness pages, which show the last 30 / 90 / 180 nights or days
-(compared with the same stretch before, readiness counted back from the day it evaluates); long ranges there need the
-nights grouped by week or month first, as the metric page does.
+**Asked for and done in 1.3.0** (not ranked here): a custom time range on the Heart, Body and metric pages, VO2max
+reference values for your age and sex, and recurring routes that compare the tracks themselves (start and finish anchor
+them, a corridor that widens with the length). A small follow-up would be the same range on the Sleep and Readiness
+pages, which show the last 30 / 90 / 180 nights or days (compared with the same stretch before, readiness counted back
+from the day it evaluates); long ranges there need the nights grouped by week or month first, as the metric page does.
 
 Every idea keeps the existing rules: data stays on the machine, values in canonical units, athlete-scoped tables, a
 feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feature-module)), en + de texts.
@@ -256,5 +257,5 @@ feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feat
 | First-run onboarding with demo data and a checklist | Used once per user; the empty dashboard links to the import, and demo data would need the sample generator bundled into the app. |
 | Strava history import (archive with metadata) | A one-time migration for some users; it belongs with the roadmap's import work (GPX / TCX, Garmin, Polar …). |
 | Monday digest by push, webhook or e-mail | Sends health data through third-party services and works only in server mode; the in-app "Last week" card (#7) covers the ritual. |
-| Merge and split recurring routes by hand | Since routes are matched by their start and finish and a corridor that widens with the length (Unreleased), rides of one course group by themselves and other ways stay apart. A manual merge or split would have to survive every rebuild (a stored decision per activity); revisit it if rides still land on the wrong route. |
+| Merge and split recurring routes by hand | Since routes are matched by their start and finish and a corridor that widens with the length (1.3.0), rides of one course group by themselves and other ways stay apart. A manual merge or split would have to survive every rebuild (a stored decision per activity); revisit it if rides still land on the wrong route. |
 | Calendar subscription feed (.ics) | Calendar apps fetch subscribed feeds from their providers' clouds, which needs a publicly reachable server and conflicts with keeping data private; the Today widget (#9) covers the need. |
