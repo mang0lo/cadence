@@ -3,15 +3,19 @@ import type { MapsRouteDetail, MapsRouteSummary, MapsRoutesResponse } from '@cad
 import { destination, haversine, type LatLon } from '../src/lib/geo';
 import { nearestPlace } from '../src/lib/places';
 import {
+  LENGTH_SLACK_M,
   LENGTH_TOLERANCE,
   MIN_ROUTE_M,
-  SIG_POINTS,
+  SIG_MAX_POINTS,
+  SIG_MIN_POINTS,
+  SIG_SPACING_M,
   assignRoutes,
   compareSignatures,
+  corridorM,
   makeSignature,
   matchOldRoutes,
   routeKind,
-  shapeTolerance,
+  sigPoints,
   type RouteSignature,
 } from '../src/features/maps/route-shapes';
 import {
@@ -38,17 +42,27 @@ describe('makeSignature', () => {
   it('resamples a track at equal fractions of its length', () => {
     const tr = trackAlong(line(VIENNA, 1000), { speed: 2 });
     const sig = makeSignature(tr.lat, tr.lon, tr.dist)!;
-    expect(sig.pts.length).toBe(2 * SIG_POINTS);
+    const n = SIG_MIN_POINTS; // a short track still gets the minimum
+    expect(sig.pts.length).toBe(2 * n);
     expect(sig.lengthM).toBeCloseTo(1000, -1);
     const at = (k: number): LatLon => [sig.pts[2 * k]!, sig.pts[2 * k + 1]!];
     expect(haversine(...at(0), tr.lat[0]!, tr.lon[0]!)).toBeLessThan(1);
-    expect(
-      haversine(...at(SIG_POINTS - 1), tr.lat[tr.lat.length - 1]!, tr.lon[tr.lon.length - 1]!),
-    ).toBeLessThan(1);
+    expect(haversine(...at(n - 1), tr.lat[tr.lat.length - 1]!, tr.lon[tr.lon.length - 1]!)).toBeLessThan(1);
     // equal spacing along the line
     const step = haversine(...at(0), ...at(1));
-    expect(step).toBeCloseTo(1000 / (SIG_POINTS - 1), 0);
+    expect(step).toBeCloseTo(1000 / (n - 1), 0);
     expect(haversine(...at(10), ...at(11))).toBeCloseTo(step, 0);
+  });
+
+  it('samples longer tracks about every SIG_SPACING_M meters, up to a maximum', () => {
+    expect(sigPoints(1000)).toBe(SIG_MIN_POINTS);
+    expect(sigPoints(8000)).toBe(8000 / SIG_SPACING_M + 1);
+    expect(sigPoints(50_000)).toBe(SIG_MAX_POINTS);
+    const tr = trackAlong(line(VIENNA, 6000), { speed: 6 });
+    const sig = makeSignature(tr.lat, tr.lon, tr.dist)!;
+    expect(sig.pts.length / 2).toBe(sigPoints(sig.lengthM));
+    const step = haversine(sig.pts[0]!, sig.pts[1]!, sig.pts[2]!, sig.pts[3]!);
+    expect(Math.abs(step - SIG_SPACING_M)).toBeLessThan(1);
   });
 
   it('works without a distance stream and rejects tiny tracks', () => {
@@ -69,7 +83,8 @@ describe('compareSignatures', () => {
     const b = sigOf(LOOP, { noiseM: 5, seed: 2 });
     const r = compareSignatures(a, b);
     expect(r.match).toBe(true);
-    expect(r.mean!).toBeLessThan(shapeTolerance(a.lengthM));
+    expect(r.mean!).toBeLessThan(corridorM(a.lengthM) / 2);
+    expect(r.outside).toBe(0);
   });
 
   it('keeps the two directions of a loop apart', () => {
@@ -88,7 +103,9 @@ describe('compareSignatures', () => {
 
   it('rejects other lengths, other starts, other ends and parallel routes', () => {
     const base = sigOf(LOOP, { seed: 7 });
-    const bigger = sigOf(circle(VIENNA, 800 * (1 + LENGTH_TOLERANCE + 0.08), 72), { seed: 8 });
+    const bigger = sigOf(circle(VIENNA, 800 * (1 + LENGTH_TOLERANCE + LENGTH_SLACK_M / 5000 + 0.04), 72), {
+      seed: 8,
+    });
     expect(compareSignatures(base, bigger)).toMatchObject({ match: false, reason: 'length' });
 
     // same shape but starting 300 m away (shift the whole loop)
@@ -109,7 +126,7 @@ describe('compareSignatures', () => {
     const mid1 = destination(VIENNA[0], VIENNA[1], 90, 5000);
     const direct = sigOf([start, mid1, end], { seed: 12 });
     const detour = sigOf([start, destination(mid1[0], mid1[1], 0, 150), end], { seed: 13 });
-    // the detour is 150 m off for ~half of the points: mean ≈ 75 m > tolerance (50 m)
+    // the detour is more than the corridor (65 m) away for more than half of the points
     expect(compareSignatures(direct, detour)).toMatchObject({ match: false, reason: 'shape' });
   });
 

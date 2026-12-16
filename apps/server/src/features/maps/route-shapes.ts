@@ -2,41 +2,53 @@
  * Route shapes: a compact signature of a GPS track, the "same course?" test between two signatures and the
  * greedy clustering that groups workouts into routes. Pure functions (no database), unit tested.
  *
- * A signature is the track resampled to SIG_POINTS positions at equal fractions of its length. Two workouts follow
- * the same route when they start and end within ROUTE_RADIUS_M of each other, are about equally long and their
- * resampled paths stay close (the allowed deviation grows with the length). A reversed direction fails the
- * point-by-point comparison (unless the route is an out-and-back, which is its own reverse) and therefore forms a
- * separate route.
+ * A signature is the track resampled at equal fractions of its length, about every SIG_SPACING_M meters. Two workouts
+ * follow the same route when they start and end within ROUTE_RADIUS_M of each other and are about equally long – the
+ * ends anchor a route – and their paths stay in a corridor between them: every point of one is compared with the
+ * line of the other (not with its nearest sample, so samples that do not line up cost nothing), the corridor widens
+ * with the length (a long ride may take the other side of the road or the cycle path), and a few points may leave it
+ * (a different turn somewhere, a GPS glitch). A reversed direction fails the comparison (unless the route is an
+ * out-and-back, which is its own reverse) and therefore forms a separate route.
  */
 import { haversine } from '../../lib/geo';
 
-export const SIG_POINTS = 50;
+/** About one signature point every this many meters … */
+export const SIG_SPACING_M = 40;
+/** … but at least / at most this many points. */
+export const SIG_MIN_POINTS = 50;
+export const SIG_MAX_POINTS = 250;
 /** Start and end of two workouts must be this close to belong to the same route. */
 export const ROUTE_RADIUS_M = 200;
-/** Allowed length difference (fraction of the longer one). */
+/** Allowed length difference: this fraction of the longer one plus LENGTH_SLACK_M (a later start, an earlier stop). */
 export const LENGTH_TOLERANCE = 0.1;
+export const LENGTH_SLACK_M = 100;
 /** Tracks shorter than this do not form routes. */
 export const MIN_ROUTE_M = 300;
-/** Sample shift (± points) allowed when comparing two paths – absorbs small detours and length differences. */
-const WINDOW = 2;
+/** Share of the points of either track that may leave the corridor. */
+export const OUTSIDE_SHARE = 0.1;
 
 export type RouteKind = 'loop' | 'out_and_back' | 'point_to_point';
 
 export interface RouteSignature {
   lengthM: number;
-  /** lat0, lon0, lat1, lon1, … (2 × SIG_POINTS numbers) */
+  /** lat0, lon0, lat1, lon1, … (2 × sigPoints(lengthM) numbers; older signatures have 50 points) */
   pts: Float64Array;
 }
 
+/** Number of signature points of a track of this length. */
+export const sigPoints = (lengthM: number): number =>
+  Math.min(SIG_MAX_POINTS, Math.max(SIG_MIN_POINTS, Math.ceil(lengthM / SIG_SPACING_M) + 1));
+
 /**
- * Resample a track to `n` points at equal fractions of its length. `dist` is the cumulative distance (m) per fix; when
- * omitted it is computed from the coordinates. Returns null for tracks that are too short.
+ * Resample a track to `n` points (default sigPoints of its length) at equal fractions of its length. `dist` is the
+ * cumulative distance (m) per fix; when omitted it is computed from the coordinates. Returns null for tracks that are
+ * too short.
  */
 export function makeSignature(
   lat: ArrayLike<number>,
   lon: ArrayLike<number>,
   dist?: ArrayLike<number>,
-  n = SIG_POINTS,
+  n?: number,
 ): RouteSignature | null {
   const m = Math.min(lat.length, lon.length);
   if (m < 2) return null;
@@ -51,6 +63,7 @@ export function makeSignature(
   for (let i = 1; i < m; i++) if (cum[i]! < cum[i - 1]!) cum[i] = cum[i - 1]!;
   const total = cum[m - 1]!;
   if (!(total >= MIN_ROUTE_M)) return null;
+  n ??= sigPoints(total);
   const pts = new Float64Array(2 * n);
   let j = 0;
   for (let k = 0; k < n; k++) {
@@ -75,46 +88,104 @@ function d(a: Float64Array, i: number, b: Float64Array, j: number): number {
 
 export interface Similarity {
   match: boolean;
-  /** Mean / max deviation in meters (when the cheap tests passed). */
+  /**
+   * Mean distance in meters between the paths, each point counted at most with the corridor width (when the cheap
+   * tests passed and the shape was compared to the end).
+   */
   mean?: number;
-  max?: number;
+  /** Share of the points (of the worse of the two tracks) outside the corridor. */
+  outside?: number;
   reason?: 'length' | 'start' | 'end' | 'shape';
 }
 
-/** Mean deviation allowed for a route of this length (m). */
-export const shapeTolerance = (lengthM: number): number => Math.min(90, Math.max(25, 0.005 * lengthM));
+/**
+ * Half width of the corridor (m) the paths of one route stay in: roads, their sides and cycle paths, GPS error. It
+ * grows with the length: on a long ride the ends matter, not on which side of a road it went.
+ */
+export const corridorM = (lengthM: number): number => Math.min(125, Math.max(60, 25 + 0.004 * lengthM));
 
-/** One-sided deviation: every point of `a` against the nearest of the ±WINDOW points of `b`. */
-function oneSided(a: Float64Array, b: Float64Array, n: number): { mean: number; max: number } {
+/** Planar x / y in meters (equirectangular around `lat0`). */
+function planar(sig: RouteSignature, lat0: number): Float64Array {
+  const kx = M_PER_DEG * Math.cos((lat0 * Math.PI) / 180);
+  const out = new Float64Array(sig.pts.length);
+  for (let i = 0; i < out.length; i += 2) {
+    out[i] = sig.pts[i + 1]! * kx;
+    out[i + 1] = sig.pts[i]! * M_PER_DEG;
+  }
+  return out;
+}
+
+/** Squared distance from point p to the segment a–b. */
+function segDist2(px: number, py: number, ax: number, ay: number, bx: number, by: number): number {
+  const dx = bx - ax;
+  const dy = by - ay;
+  const len2 = dx * dx + dy * dy;
+  let t = len2 > 0 ? ((px - ax) * dx + (py - ay) * dy) / len2 : 0;
+  t = t < 0 ? 0 : t > 1 ? 1 : t;
+  const ex = ax + t * dx - px;
+  const ey = ay + t * dy - py;
+  return ex * ex + ey * ey;
+}
+
+/**
+ * One-sided comparison: every point of `a` against the line of `b` near the same fraction of the length (± `window`),
+ * so the direction counts. Null as soon as more than `maxOutside` points are outside the corridor.
+ */
+function oneSided(
+  a: Float64Array,
+  b: Float64Array,
+  window: number,
+  corridor: number,
+  maxOutside: number,
+): { mean: number; outside: number } | null {
+  const na = a.length / 2;
+  const nb = b.length / 2;
+  const c2 = corridor * corridor;
   let sum = 0;
-  let max = 0;
-  for (let i = 0; i < n; i++) {
+  let outside = 0;
+  for (let i = 0; i < na; i++) {
+    const f = i / (na - 1);
+    const lo = Math.max(0, Math.floor((f - window) * (nb - 1)));
+    const hi = Math.min(nb - 2, Math.ceil((f + window) * (nb - 1)));
+    const px = a[2 * i]!;
+    const py = a[2 * i + 1]!;
     let best = Infinity;
-    for (let j = Math.max(0, i - WINDOW); j <= Math.min(n - 1, i + WINDOW); j++) {
-      const v = d(a, i, b, j);
+    for (let j = lo; j <= hi; j++) {
+      const v = segDist2(px, py, b[2 * j]!, b[2 * j + 1]!, b[2 * j + 2]!, b[2 * j + 3]!);
       if (v < best) best = v;
     }
-    sum += best;
-    if (best > max) max = best;
+    if (best >= c2) {
+      if (++outside > maxOutside) return null;
+      sum += corridor;
+    } else sum += Math.sqrt(best);
   }
-  return { mean: sum / n, max };
+  return { mean: sum / na, outside: outside / na };
 }
 
 /** Do two signatures describe the same course in the same direction? */
 export function compareSignatures(a: RouteSignature, b: RouteSignature): Similarity {
-  const n = a.pts.length / 2;
-  if (n !== b.pts.length / 2) return { match: false, reason: 'shape' };
+  const na = a.pts.length / 2;
+  const nb = b.pts.length / 2;
+  if (na < 2 || nb < 2) return { match: false, reason: 'shape' };
   const longer = Math.max(a.lengthM, b.lengthM);
-  if (Math.abs(a.lengthM - b.lengthM) / longer > LENGTH_TOLERANCE) return { match: false, reason: 'length' };
+  const shorter = Math.min(a.lengthM, b.lengthM);
+  if (longer - shorter > LENGTH_TOLERANCE * longer + LENGTH_SLACK_M) return { match: false, reason: 'length' };
   if (d(a.pts, 0, b.pts, 0) > ROUTE_RADIUS_M) return { match: false, reason: 'start' };
-  if (d(a.pts, n - 1, b.pts, n - 1) > ROUTE_RADIUS_M) return { match: false, reason: 'end' };
-  const ab = oneSided(a.pts, b.pts, n);
-  const ba = oneSided(b.pts, a.pts, n);
+  if (d(a.pts, na - 1, b.pts, nb - 1) > ROUTE_RADIUS_M) return { match: false, reason: 'end' };
+  const corridor = corridorM(longer);
+  // the same place lies at about the same fraction of both tracks; it moves by a later start or a different turn
+  const window = Math.min(0.25, 0.05 + ROUTE_RADIUS_M / shorter);
+  const lat0 = a.pts[0]!;
+  const pa = planar(a, lat0);
+  const pb = planar(b, lat0);
+  const ab = oneSided(pa, pb, window, corridor, Math.floor(OUTSIDE_SHARE * na));
+  const ba = ab && oneSided(pb, pa, window, corridor, Math.floor(OUTSIDE_SHARE * nb));
+  if (!ab || !ba) return { match: false, reason: 'shape' };
   const mean = Math.max(ab.mean, ba.mean);
-  const max = Math.max(ab.max, ba.max);
-  const tol = shapeTolerance(longer);
-  const match = mean <= tol && max <= 3 * tol;
-  return { match, mean, max, ...(match ? {} : { reason: 'shape' as const }) };
+  const outside = Math.max(ab.outside, ba.outside);
+  // inside the corridor the paths run close together: on average within half its width
+  const match = mean <= corridor / 2;
+  return { match, mean, outside, ...(match ? {} : { reason: 'shape' as const }) };
 }
 
 /** Loop (back near the start), out-and-back (its second half retraces the first) or point-to-point. */

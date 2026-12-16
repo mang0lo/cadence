@@ -18,6 +18,17 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   range ending in the future, a start after the end or a range without any data is pointed out instead of applied;
   long ranges are grouped by week or month like the presets of the same length.
 
+### Changed
+
+- **Recurring routes group better**: rides of one course no longer fall apart into many routes. Start and finish
+  anchor a route (both within 200 m); in between, Cadence now measures how far the tracks really are apart instead of
+  comparing points that no longer line up once a ride started a little later or stopped earlier, and the corridor the
+  rides have to share widens with the length (60 m on short routes, 65 m at 10 km, up to 125 m from 25 km). The other
+  side of the road, the cycle path across the street, GPS noise or a different turn on a short stretch no longer start
+  a new route; another way between the same start and finish, a parallel street and the way back still do. After the
+  update Cadence recomputes every activity once in the background (progress on the Import page); routes keep their
+  names, and a route that absorbs others takes over the name you gave one of them.
+
 ## [1.2.0] – 2026-12-02
 
 Cadence 1.2: click a trophy to see everything that counts for it, and ski days without the lift rides — they no longer
