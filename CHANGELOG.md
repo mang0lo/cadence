@@ -3,7 +3,25 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
-## [Unreleased]
+## [1.3.0] – 2026-12-16
+
+Cadence 1.3: see where your VO2max stands (reference values for your age and sex under the chart), pick any range of
+days on the Heart, Body and metric pages, and recurring routes that no longer fall apart into many: Cadence now
+compares the tracks themselves, so a later start, an earlier stop, the other side of the road or a short different
+turn stay on one route.
+
+### Install
+
+- **Mac app**: `Cadence-1.3.0.dmg` below (macOS 14+, Apple silicon; not notarized: **System Settings → Privacy &
+  Security → Open Anyway**).
+- **Linux**: `Cadence-1.3.0-linux-x86_64.AppImage` or the `.deb` below; `./install.sh path/to/Cadence.AppImage` (from
+  the repository) adds it to your launcher.
+- **Windows**: the `Cadence-Setup-1.3.0-win-x64.exe` installer or the portable `Cadence-1.3.0-win-x64-portable.exe`
+  below.
+- **Server**: `ghcr.io/mang0lo/cadence:v1.3.0` (also `:latest`).
+- After the update Cadence recomputes every activity once in the background (progress on the Import page), so your
+  recurring routes are grouped anew. A route you named keeps its name; where two named routes merge, the merged route
+  keeps one of them. Nothing else is needed from you: your data, goals and settings stay.
 
 ### Added
 
@@ -11,23 +29,26 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   VO2max sits among the five fitness levels for your age and sex, and a small table shows where each level starts in
   every age band, with your band highlighted. The norms are the ones the fitness level already came from (ACSM's
   Guidelines, Cooper Institute treadmill norms), named under the table. Switch between the norms for men, women and
-  adults (the mean of both); without a birth date the table stays unmarked and a hint links to the settings.
+  adults (the mean of both). Without a birth date there is no scale, the table stays unmarked and a hint links to the
+  settings; without a sex in your profile your level uses the adults' norms, with a hint as well.
 - **Your own time range on the health pages**: next to 30 days … all, the Heart, Body and metric pages (Health → All
   data → a measure) take a custom range — pick a start and an end day under *Custom*. The range is part of the page's
-  address, so a reload or a shared link shows the same days, and each page remembers the range you picked last. A
-  range ending in the future, a start after the end or a range without any data is pointed out instead of applied;
-  long ranges are grouped by week or month like the presets of the same length.
+  address, so a reload or a shared link shows the same days, and Heart, Body and the measures each remember the range
+  you picked last. A range ending in the future, a start after the end or a range without any data is pointed out
+  instead of applied; on a measure's page long ranges are grouped by week or month like the presets of the same length.
 
 ### Changed
 
-- **Recurring routes group better**: rides of one course no longer fall apart into many routes. Start and finish
-  anchor a route (both within 200 m); in between, Cadence now measures how far the tracks really are apart instead of
-  comparing points that no longer line up once a ride started a little later or stopped earlier, and the corridor the
-  rides have to share widens with the length (60 m on short routes, 65 m at 10 km, up to 125 m from 25 km). The other
-  side of the road, the cycle path across the street, GPS noise or a different turn on a short stretch no longer start
-  a new route; another way between the same start and finish, a parallel street and the way back still do. After the
-  update Cadence recomputes every activity once in the background (progress on the Import page); routes keep their
-  names, and a route that absorbs others takes over the name you gave one of them.
+- **Recurring routes group better**: rides of one course no longer fall apart into many routes. Start and finish still
+  anchor a route (both within 200 m); in between, Cadence now measures how far each point of a track is from the other
+  track instead of comparing points that no longer line up once a ride started a little later or stopped earlier. The
+  tracks must stay within a corridor that widens with the length (each point within 60 m on short routes, 65 m at
+  10 km, up to 125 m from 25 km, a few points may leave it) and on average within half of that. The other side of the
+  road, the cycle path across the street, GPS noise or a different turn on a short stretch no longer start a new route;
+  another way between the same start and finish, a parallel street and the way back still do. A few long routes whose
+  rides ran 50–70 m apart, such as a road and a parallel path, may now split; the part with the most rides keeps the
+  route and its name. After the update Cadence recomputes every activity once in the background (progress on the
+  Import page); a route that absorbs others takes over the name you gave one of them.
 
 ## [1.2.0] – 2026-12-02
 
