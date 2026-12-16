@@ -27,8 +27,6 @@ import {
   timeFromVdot,
   trainingLoad,
   vdotFromPerformance,
-  vo2Level,
-  vo2Levels,
   weekdayOf,
 } from '../src/features/progress/math';
 import { medianWindowFor, trendChange, trendFit } from '../src/features/progress/trends';
@@ -257,25 +255,6 @@ describe('training load', () => {
     expect(acwrStatus(1.1)).toBe('optimal');
     expect(acwrStatus(1.4)).toBe('elevated');
     expect(acwrStatus(1.8)).toBe('high');
-  });
-});
-
-describe('VO2max levels', () => {
-  it('bands depend on age and sex', () => {
-    const m38 = vo2Levels(38, 'male')!;
-    expect(m38.map((l) => l.key)).toEqual(['poor', 'fair', 'good', 'excellent', 'superior']);
-    expect(m38[0]).toEqual({ key: 'poor', min: null, max: 36.7 });
-    expect(m38[4]!.max).toBeNull();
-    expect(vo2Level(50.8, m38)).toBe('superior');
-    expect(vo2Level(42, m38)).toBe('good');
-    expect(vo2Level(30, m38)).toBe('poor');
-    const f38 = vo2Levels(38, 'female')!;
-    expect(vo2Level(42, f38)).toBe('superior');
-    const other = vo2Levels(38, null)!;
-    expect(other[1]!.min!).toBeGreaterThan(f38[1]!.min!);
-    expect(other[1]!.min!).toBeLessThan(m38[1]!.min!);
-    expect(vo2Levels(null, 'male')).toBeNull();
-    expect(vo2Levels(75, 'male')![1]!.min).toBe(24.9);
   });
 });
 

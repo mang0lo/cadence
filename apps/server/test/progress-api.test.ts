@@ -22,6 +22,8 @@ import {
   type ProgressVolumeResponse,
   type ProgressWeeklySnapshot,
   type ProgressYoyResponse,
+  vo2Level,
+  vo2Levels,
 } from '@cadence/shared';
 import { generateSample } from '../scripts/sample/generate';
 import { buildApp, migrateAll } from '../src/app';
@@ -375,6 +377,32 @@ describe('progress API with the sample export', () => {
     expect(ph.vo2max.level).not.toBeNull();
     expect(ph.restingHr.points.length).toBeGreaterThan(20);
     expect(ph.restingHr.avg7).toHaveLength(ph.restingHr.points.length);
+  });
+
+  it('VO2max level follows the profile and the shared norms', async () => {
+    const url = `/api/progress/physiology?fromDay=${addDays(TODAY, -40)}&toDay=${TODAY}`;
+    const ph = await getJson<ProgressPhysiology>(url);
+    const { age, sex, latest } = ph.vo2max;
+    expect(age).not.toBeNull();
+    expect(ph.vo2max.levels).toEqual(vo2Levels(age, sex));
+    expect(ph.vo2max.level).toBe(vo2Level(latest!.value, vo2Levels(age, sex)!));
+    const saved = get<{ birth_date: string | null; sex: string | null }>(db, 'SELECT birth_date, sex FROM athletes WHERE id = 1')!;
+    try {
+      expect(await status('/api/settings', 'PATCH', { sex: 'female' })).toBe(200);
+      const f = await getJson<ProgressPhysiology>(url);
+      expect(f.vo2max.sex).toBe('female');
+      expect(f.vo2max.levels).toEqual(vo2Levels(age, 'female'));
+      // no birth date and no sex anywhere: no levels, the readings stay
+      expect(await status('/api/settings', 'PATCH', { sex: null, birthDate: null })).toBe(200);
+      run_(db, 'UPDATE athletes SET birth_date = NULL, sex = NULL WHERE id = 1');
+      const none = await getJson<ProgressPhysiology>(url);
+      expect(none.vo2max).toMatchObject({ age: null, sex: null, levels: null, level: null });
+      expect(none.vo2max.latest).toEqual(latest);
+    } finally {
+      run_(db, 'UPDATE athletes SET birth_date = ?, sex = ? WHERE id = 1', [saved.birth_date, saved.sex]);
+      expect(await status('/api/settings', 'PATCH', { sex: null })).toBe(200);
+    }
+    expect((await getJson<ProgressPhysiology>(url)).vo2max.levels).toEqual(ph.vo2max.levels);
   });
 
   it('weekly snapshot', async () => {

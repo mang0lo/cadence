@@ -11,6 +11,10 @@ server + web UI — that also runs as a Docker server.
   shell, no workspace) is built by `npm run mac`.
 - Feature work goes into `apps/{server,web}/src/features/<name>` + `packages/shared/src/features/<name>.ts`; a feature
   registers its own dashboard widgets (`FeatureModule.widgets`). Steps: ARCHITECTURE.md → *Adding a feature module*.
+- Keep the docs current with every change, unasked: user-facing changes go into `CHANGELOG.md` → `[Unreleased]` and
+  new or changed features into the README FEATURES block. Whatever a change delivers from the README *Roadmap* or
+  `docs/IDEAS.md` leaves the Roadmap list and the "Proposals for the next versions" examples, and its idea is marked
+  "done in x.y.z" (at the latest in the release commit); a new limit or plan the user agrees to goes onto the Roadmap.
 - Units are canonical (m, s, m/s, kcal, °C, kg, bpm); timestamps unix seconds + `tz_min`; days `YYYY-MM-DD`.
 - Every UI string goes through `useT()` with en + de messages (pass numbers to `t()` as numbers); numbers/dates through
   `useFormat()`, numbers the user typed through `fmt.parseNumber`.
@@ -26,3 +30,7 @@ server + web UI — that also runs as a Docker server.
 - Code style: match the surrounding code and format only the lines you change. Never run Prettier (`npm run format`)
   on whole files: most files are not Prettier-formatted, so it would bury the change in unrelated edits.
 - Never commit health data (`data/`, `*.zip`, `*.db` are git-ignored).
+- Never read, copy, query or analyse the user's real data in any context — no session, subagent, workflow, script or
+  brief: not the data folder (e.g. `~/Library/Application Support/Cadence`, `cadence.db`), not their Apple Health
+  exports or FIT files, not even a read-only copy. Use the sample data (`npm run sample`) and synthetic fixtures; when
+  real numbers would help, give the user a command to run themselves.
