@@ -30,6 +30,16 @@ export const shared: Dictionary = {
       '1y': '1 year',
       '2y': '2 years',
       all: 'All',
+      custom: 'Custom',
+      from: 'From',
+      to: 'To',
+      errors: {
+        missing: 'Choose a start and an end day.',
+        order: 'The start day is after the end day.',
+        future: 'The range must end by {date}.',
+        noData: 'There is no data in this range.',
+        dataCovers: 'Your data covers {range}.',
+      },
     },
     noData: {
       title: 'No health data yet',
@@ -99,6 +109,16 @@ export const shared: Dictionary = {
       '1y': '1 Jahr',
       '2y': '2 Jahre',
       all: 'Alles',
+      custom: 'Benutzerdefiniert',
+      from: 'Von',
+      to: 'Bis',
+      errors: {
+        missing: 'Wähle einen Start- und einen Endtag.',
+        order: 'Der Starttag liegt nach dem Endtag.',
+        future: 'Der Zeitraum darf höchstens bis zum {date} reichen.',
+        noData: 'In diesem Zeitraum gibt es keine Daten.',
+        dataCovers: 'Deine Daten umfassen {range}.',
+      },
     },
     noData: {
       title: 'Noch keine Gesundheitsdaten',

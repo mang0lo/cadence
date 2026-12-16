@@ -23,13 +23,7 @@ import { identifierColor } from '../lib/colors';
 import { useDayParam, useRange } from '../lib/hooks';
 import { useMetricFormat } from '../lib/metrics';
 import { eventsPerDay } from '../lib/periods';
-
-/** Sensible default grouping for the length of the range. */
-function autoAgg(days: number | null): MetricAgg {
-  if (days === null) return 'month';
-  if (days <= 120) return 'day';
-  return days <= 800 ? 'week' : 'month';
-}
+import { autoAgg } from '../lib/range';
 
 export default function MetricPage() {
   const { type = '' } = useParams();
@@ -39,13 +33,14 @@ export default function MetricPage() {
   const { lang } = useI18n();
   const theme = useChartTheme();
   const dayLabel = useDayLabel();
-  const { range, setRange, fromDay, toDay, days, meta } = useRange('metric', '1y');
+  const range = useRange('metric', '1y');
+  const { fromDay, toDay, days, meta } = range;
   const [aggPref, setAggPref] = useState<MetricAgg | null>(null);
   const [mode, setMode] = useState<MetricMode>('average');
   const agg = aggPref ?? autoAgg(days);
   // the whole history needs no day filter (and no row count over millions of records)
-  const listFrom = range === 'all' ? undefined : fromDay;
-  const listTo = range === 'all' ? undefined : toDay;
+  const listFrom = range.range === 'all' ? undefined : fromDay;
+  const listTo = range.range === 'all' ? undefined : toDay;
   const ready = !!meta.data?.asOf && !!type;
 
   const q = useApi<MetricSeries>(['health', 'metric', 'series'], ready ? '/health/metric/series' : null, { type, fromDay, toDay, agg });
@@ -91,13 +86,7 @@ export default function MetricPage() {
       >
         <FilterBar>
           <Badge tone="accent">{catLabel}</Badge>
-          <RangeSelect
-            value={range}
-            onChange={(r) => {
-              setRange(r);
-              setAggPref(null);
-            }}
-          />
+          <RangeSelect range={range} onChange={() => setAggPref(null)} />
           <SegmentedControl
             label={t('health.metric.agg.label')}
             value={agg}

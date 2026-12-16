@@ -146,7 +146,8 @@ export default function HeartPage() {
   const fmt = useFormat();
   const m = useMetricFormat();
   const theme = useChartTheme();
-  const { range, setRange, fromDay, toDay, meta } = useRange('heart', '1y');
+  const range = useRange('heart', '1y');
+  const { fromDay, toDay, meta } = range;
   const ready = !!meta.data?.asOf;
   // charts of metrics this athlete never recorded (walking HR without an Apple Watch …) are left out
   const has = useHasMetric();
@@ -184,7 +185,7 @@ export default function HeartPage() {
     <Page>
       <PageHeader title={t('health.titles.HeartPage')} subtitle={t('health.heart.subtitle')} icon={Heart}>
         <FilterBar>
-          <RangeSelect value={range} onChange={setRange} />
+          <RangeSelect range={range} />
         </FilterBar>
       </PageHeader>
 
