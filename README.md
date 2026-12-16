@@ -50,8 +50,8 @@
   see everything that counts for it) and monthly challenges; a **review of every week and month** (by sport, day by
   day, records, goals, fitness and health) and a Wrapped-style year in review.
 - **Maps**: personal heatmap with glow themes and time-lapse, explorer tiles (zoom 14 and 17, max square and max
-  cluster), automatically detected recurring routes with time trends, and personal segments with leaderboards that
-  are matched against all your activities.
+  cluster), automatically detected recurring routes (same start and finish, a shared corridor that widens with the
+  length) with time trends, and personal segments with leaderboards that are matched against all your activities.
 - **Health**: a daily **readiness** estimate from HRV, resting HR, sleep and training load against your personal
   baselines; key metrics with 30-day trends, **trends** of the last 90 days against the last 365, **highlights** and
   **health bests**; sleep (nights merged from all sources, a **sleep score**, **sleep debt** and tonight's sleep need,
