@@ -3,6 +3,16 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
+## [Unreleased]
+
+### Added
+
+- **Your own time range on the health pages**: next to 30 days … all, the Heart, Body and metric pages (Health → All
+  data → a measure) take a custom range — pick a start and an end day under *Custom*. The range is part of the page's
+  address, so a reload or a shared link shows the same days, and each page remembers the range you picked last. A
+  range ending in the future, a start after the end or a range without any data is pointed out instead of applied;
+  long ranges are grouped by week or month like the presets of the same length.
+
 ## [1.2.0] – 2026-12-02
 
 Cadence 1.2: click a trophy to see everything that counts for it, and ski days without the lift rides — they no longer

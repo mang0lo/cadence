@@ -435,7 +435,9 @@ lucide-react icons. Path alias `@/` = `apps/web/src`.
   `t('common.…')` (src/lib/messages.ts). Workout titles: `workoutTitle(w, lang)` from @cadence/shared. `createT(lang,
   locale, namespaces)` is the pure `t()` for tests.
 - **URL state**: filters that belong in the address go through `useUrlParams(apply?)` (`src/lib/urlParams.ts`) →
-  `[params, patch, clear]`; `null` or `''` deletes a key, and changes replace the history entry.
+  `[params, patch, clear]`; `null` or `''` deletes a key, and changes replace the history entry. Periods are
+  `?range=<preset>` or `?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD` (activity list; the health pages' `useRange` and
+  `RangeSelect`, `features/health/lib/range.ts`, which also remembers the last range per page).
 - **Files**: save what the page makes (share image, CSV) with `saveFile(filename, text | blob, type)`
   (`src/lib/download.ts`): the apps save it themselves, browsers download a `blob:` link.
 - **Per-frame values** (replay time, time-lapse position): a `Store` from `src/lib/store.ts`; maps and chart overlays

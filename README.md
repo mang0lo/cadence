@@ -57,7 +57,8 @@
   **health bests**; sleep (nights merged from all sources, a **sleep score**, **sleep debt** and tonight's sleep need,
   stages, hypnogram, regularity, overnight vitals); heart (resting and walking HR, HRV, recovery, daily range, intraday, notifications); body
   (weight, BMI, body fat, blood pressure); an explorer for every record type in the export and an ECG viewer on
-  paper grid.
+  paper grid. Heart, body and every measure show 30 days to all of your data or **any range of days you pick**, kept
+  in the page's link.
 <!-- FEATURES:END -->
 - **English and German** interface, metric or imperial units, light & dark mode; works on phone-sized windows too.
 - **Private by design**: no account, no cloud, no tracking. Maps load public map tiles (no API key); place names
@@ -262,8 +263,8 @@ builds the DMG, the Linux and Windows apps and the `ghcr.io/mang0lo/cadence` ima
 - Regions (states, provinces) next to countries, and your own tags on activities
 - Apply privacy zones to GPX exports (share images already use them)
 
-Proposals for the next versions — a sleep score, readiness around every activity, hands-free imports, everyday health
-goals, gear and more — are ranked with their reasons in [docs/IDEAS.md](docs/IDEAS.md).
+Proposals for the next versions — hands-free imports, everyday health goals, gear, perceived effort, a training
+calendar and more — are ranked with their reasons in [docs/IDEAS.md](docs/IDEAS.md).
 
 ## License
 
