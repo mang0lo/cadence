@@ -1,10 +1,12 @@
 import { heartMetric } from '../../core/sources';
-import type {
-  ProgressDailySeries,
-  ProgressDayValue,
-  ProgressFitnessDay,
-  ProgressFitnessResponse,
-  ProgressPhysiology,
+import {
+  vo2Level,
+  vo2Levels,
+  type ProgressDailySeries,
+  type ProgressDayValue,
+  type ProgressFitnessDay,
+  type ProgressFitnessResponse,
+  type ProgressPhysiology,
 } from '@cadence/shared';
 import { all, get, type Db } from '../../db/db';
 import { ageFrom, getSettings } from '../../core/settings';
@@ -27,8 +29,6 @@ import {
   rollingMeanBySpan,
   rollingMedianBySpan,
   trainingLoad,
-  vo2Level,
-  vo2Levels,
 } from './math';
 
 const r1 = (x: number) => Math.round(x * 10) / 10;

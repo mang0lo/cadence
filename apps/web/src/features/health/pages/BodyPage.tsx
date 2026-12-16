@@ -39,7 +39,8 @@ export default function BodyPage() {
   const t = useT();
   const m = useMetricFormat();
   const theme = useChartTheme();
-  const { range, setRange, fromDay, toDay, meta } = useRange('body', '1y');
+  const range = useRange('body', '1y');
+  const { fromDay, toDay, meta } = range;
   const ready = !!meta.data?.asOf;
   // everything since the first measurement: rolling means and monthly changes need the days before the range
   const daily = useDaily([MASS, BMI, FAT, LEAN, HEIGHT], undefined, toDay, ready);
@@ -92,7 +93,7 @@ export default function BodyPage() {
     <Page>
       <PageHeader title={t('health.titles.BodyPage')} subtitle={t('health.body.subtitle')} icon={Scale}>
         <FilterBar>
-          <RangeSelect value={range} onChange={setRange} />
+          <RangeSelect range={range} />
         </FilterBar>
       </PageHeader>
 

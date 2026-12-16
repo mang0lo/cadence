@@ -1,10 +1,21 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useEffect, useMemo } from 'react';
 import type { DailyMetric, HealthMeta, RecordTypeInfo } from '@cadence/shared';
 import { useApi } from '@/lib/api';
 import { useStoredState } from '@/lib/storage';
-import { addDays, diffDays, todayKey } from '@/lib/time';
+import { todayKey } from '@/lib/time';
 import { useUrlParams } from '@/lib/urlParams';
 import { APPLE_METRICS } from './identifiers';
+import {
+  encodeRange,
+  rangePatch,
+  rangeState,
+  readRangeParams,
+  selectionDays,
+  validDay,
+  type DataDays,
+  type RangeKey,
+  type RangeSelection,
+} from './range';
 
 /** Latest data day, first data day, sleep goal … — anchors all "last N days" ranges to the data, not to today. */
 export function useHealthMeta() {
@@ -35,9 +46,7 @@ export function useDaily(metrics: string[], fromDay?: string, toDay?: string, en
   );
 }
 
-/** `?day=YYYY-MM-DD` when it is a real calendar day, else null. */
-export const validDay = (raw: string | null): string | null =>
-  raw && /^\d{4}-\d{2}-\d{2}$/.test(raw) && addDays(raw, 0) === raw ? raw : null;
+export { validDay };
 
 /**
  * The day a day picker shows, kept in the URL (`?day=`, replacing the history entry) so it can be linked. `day` is
@@ -52,42 +61,41 @@ export function useDayParam(defaultDay: string | null) {
   return { day: picked ?? defaultDay, picked, setDay };
 }
 
-export type RangeKey = '30d' | '90d' | '6m' | '1y' | '2y' | 'all';
+export { RANGE_KEYS, resolveRange, type DayRange, type RangeKey } from './range';
 
-export const RANGE_KEYS: RangeKey[] = ['30d', '90d', '6m', '1y', '2y', 'all'];
-
-const RANGE_DAYS: Record<RangeKey, number | null> = {
-  '30d': 30,
-  '90d': 90,
-  '6m': 183,
-  '1y': 365,
-  '2y': 730,
-  all: null,
-};
-
-export interface DayRange {
-  fromDay: string | undefined;
-  toDay: string | undefined;
-  /** Number of days covered (null while the data range is unknown). */
-  days: number | null;
-}
-
-/** Resolve a range preset against the data (`asOf` = latest data day). */
-export function resolveRange(range: RangeKey, asOf: string | null | undefined, firstDay: string | null | undefined): DayRange {
-  const to = asOf ?? todayKey();
-  const n = RANGE_DAYS[range];
-  const from = n === null ? (firstDay ?? undefined) : addDays(to, -(n - 1));
-  const clipped = from && firstDay && from < firstDay ? firstDay : from;
-  return { fromDay: clipped, toDay: to, days: clipped ? diffDays(clipped, to) + 1 : null };
-}
-
-/** Range preset persisted per page + the resolved day bounds. */
+/**
+ * The time range of a page (`storageKey`: heart, body, metric) with its picker state: the URL's range (`?range=`,
+ * `from`, `to`), else the one last picked on this page, else `initial`; the range shown is always written into the URL.
+ * `fromDay` / `toDay` / `days` are the days the charts show; `setRange` puts a range into the URL (replacing the
+ * history entry) and remembers it.
+ */
 export function useRange(storageKey: string, initial: RangeKey) {
-  const [range, setRange] = useStoredState<RangeKey>(`health.${storageKey}.range`, initial);
+  const [stored, setStored] = useStoredState<string>(`health.${storageKey}.range`, initial);
+  const [params, patch] = useUrlParams();
   const meta = useHealthMeta();
-  const bounds = useMemo(
-    () => resolveRange(range, meta.data?.asOf, meta.data?.firstDay),
-    [range, meta.data?.asOf, meta.data?.firstDay],
+  const today = todayKey();
+  const asOf = meta.data?.asOf ?? null;
+  const firstDay = meta.data?.firstDay ?? null;
+  // the data's days are known once the meta has loaded; until then a custom range is only checked for itself
+  const loaded = !!meta.data;
+  const data = useMemo<DataDays | null>(() => (loaded ? { firstDay, lastDay: asOf } : null), [loaded, firstDay, asOf]);
+  // `params` is a new object only when the address changed
+  const url = useMemo(() => readRangeParams(params), [params]);
+  const state = useMemo(() => rangeState(url, stored, initial, today, data), [url, stored, initial, today, data]);
+  const bounds = useMemo(() => selectionDays(state.selection, asOf, firstDay, today), [state.selection, asOf, firstDay, today]);
+  // an address without a range (the sidebar, an older link) gets the one shown, so the link can be shared as it is;
+  // only once the data's days are known, which may still reject a remembered custom range
+  useEffect(() => {
+    if (loaded && !url) patch(rangePatch(state.selection));
+  }, [loaded, url, state.selection, patch]);
+  const setRange = useCallback(
+    (sel: RangeSelection) => {
+      setStored(encodeRange(sel));
+      patch(rangePatch(sel));
+    },
+    [setStored, patch],
   );
-  return { range, setRange, meta, ...bounds };
+  return { ...state, range: state.selection.key, setRange, meta, today, data, ...bounds };
 }
+
+export type RangeControl = ReturnType<typeof useRange>;

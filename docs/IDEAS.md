@@ -12,6 +12,11 @@ refer to the synthetic two-year export of `npm run sample`.
 
 **Done in 1.1.0**: ideas 1, 2, 7 and 8 (see the [CHANGELOG](../CHANGELOG.md)).
 
+**Asked for and done after 1.2.0** (not ranked here): a custom time range on the Heart, Body and metric pages. A small
+follow-up would be the same range on the Sleep and Readiness pages, which show the last 30 / 90 / 180 nights or days
+(compared with the same stretch before, readiness counted back from the day it evaluates); long ranges there need the
+nights grouped by week or month first, as the metric page does.
+
 Every idea keeps the existing rules: data stays on the machine, values in canonical units, athlete-scoped tables, a
 feature module per product area ([ARCHITECTURE.md](ARCHITECTURE.md#adding-a-feature-module)), en + de texts.
 

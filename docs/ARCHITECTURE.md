@@ -435,7 +435,9 @@ lucide-react icons. Path alias `@/` = `apps/web/src`.
   `t('common.…')` (src/lib/messages.ts). Workout titles: `workoutTitle(w, lang)` from @cadence/shared. `createT(lang,
   locale, namespaces)` is the pure `t()` for tests.
 - **URL state**: filters that belong in the address go through `useUrlParams(apply?)` (`src/lib/urlParams.ts`) →
-  `[params, patch, clear]`; `null` or `''` deletes a key, and changes replace the history entry.
+  `[params, patch, clear]`; `null` or `''` deletes a key, and changes replace the history entry. Periods are
+  `?range=<preset>` or `?range=custom&from=YYYY-MM-DD&to=YYYY-MM-DD` (activity list; the health pages' `useRange` and
+  `RangeSelect`, `features/health/lib/range.ts`, which also remembers the last range per page).
 - **Files**: save what the page makes (share image, CSV) with `saveFile(filename, text | blob, type)`
   (`src/lib/download.ts`): the apps save it themselves, browsers download a `blob:` link.
 - **Per-frame values** (replay time, time-lapse position): a `Store` from `src/lib/store.ts`; maps and chart overlays
@@ -516,7 +518,7 @@ then upload files to it instead of passing paths.
 
 `npm test` runs Vitest in every workspace that has a `test` script, all in a Node environment:
 
-- `packages/shared/test` — units, sports, health catalogue, lift detection.
+- `packages/shared/test` — units, sports, health catalogue, lift detection, VO2max norms.
 - `apps/server/test` (plus `src/**/*.test.ts`; forks pool, 60 s timeout) — API, importer, derive and feature tests.
   API tests (e.g. `test/api.test.ts`) generate data with `generateSample({ out, size: 'small', seed, endDate })` from
   `scripts/sample/generate`, then `loadConfig({ CADENCE_DATA_DIR: tmp, CADENCE_MODE: 'dev', LOG_LEVEL: 'silent' })`,
