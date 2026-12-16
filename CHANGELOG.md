@@ -12,6 +12,11 @@ release (see `.github/workflows/release.yml`), whose notes are taken from the ma
   every age band, with your band highlighted. The norms are the ones the fitness level already came from (ACSM's
   Guidelines, Cooper Institute treadmill norms), named under the table. Switch between the norms for men, women and
   adults (the mean of both); without a birth date the table stays unmarked and a hint links to the settings.
+- **Your own time range on the health pages**: next to 30 days … all, the Heart, Body and metric pages (Health → All
+  data → a measure) take a custom range — pick a start and an end day under *Custom*. The range is part of the page's
+  address, so a reload or a shared link shows the same days, and each page remembers the range you picked last. A
+  range ending in the future, a start after the end or a range without any data is pointed out instead of applied;
+  long ranges are grouped by week or month like the presets of the same length.
 
 ## [1.2.0] – 2026-12-02
 
