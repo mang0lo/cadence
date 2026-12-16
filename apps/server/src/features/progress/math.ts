@@ -9,7 +9,6 @@ import type {
   ProgressBucket,
   ProgressFormZone,
   ProgressRampStatus,
-  ProgressVo2Level,
   WorkoutStreams,
 } from '@cadence/shared';
 import { dayString, parseDay } from '../../lib/time';
@@ -357,56 +356,6 @@ export function acwrStatus(acwr: number | null): ProgressAcwrStatus | null {
   if (acwr <= ACWR_HIGH) return 'optimal';
   if (acwr <= ACWR_DANGER) return 'elevated';
   return 'high';
-}
-
-// ---------------------------------------------------------------------------
-// VO2max fitness levels
-// ---------------------------------------------------------------------------
-
-/**
- * VO2max (ml/kg/min) at the 20th, 40th, 60th and 80th percentile by age band (ACSM's Guidelines / Cooper
- * Institute treadmill norms, rounded). Below the 20th = poor, then fair, good, excellent, ≥ 80th = superior.
- */
-const VO2_NORMS: Record<'male' | 'female', { maxAge: number; cut: [number, number, number, number] }[]> = {
-  male: [
-    { maxAge: 29, cut: [38.1, 42.2, 45.7, 51.1] },
-    { maxAge: 39, cut: [36.7, 41.0, 44.4, 48.9] },
-    { maxAge: 49, cut: [34.6, 38.4, 42.4, 46.8] },
-    { maxAge: 59, cut: [31.1, 35.2, 38.3, 43.3] },
-    { maxAge: 69, cut: [27.4, 31.4, 35.0, 39.5] },
-    { maxAge: 200, cut: [24.9, 28.1, 31.4, 36.0] },
-  ],
-  female: [
-    { maxAge: 29, cut: [32.3, 36.1, 39.5, 44.0] },
-    { maxAge: 39, cut: [30.5, 34.0, 37.0, 41.0] },
-    { maxAge: 49, cut: [28.3, 32.0, 35.1, 39.0] },
-    { maxAge: 59, cut: [25.5, 28.7, 31.4, 35.2] },
-    { maxAge: 69, cut: [23.7, 26.6, 29.1, 32.3] },
-    { maxAge: 200, cut: [21.7, 24.6, 27.3, 30.2] },
-  ],
-};
-
-const LEVELS: ProgressVo2Level[] = ['poor', 'fair', 'good', 'excellent', 'superior'];
-
-/** Level bands for an age and sex ('other'/unknown sex: mean of both tables). Null for unknown age. */
-export function vo2Levels(
-  age: number | null,
-  sex: string | null,
-): { key: ProgressVo2Level; min: number | null; max: number | null }[] | null {
-  if (age === null || !Number.isFinite(age)) return null;
-  const a = Math.max(18, age);
-  const pick = (s: 'male' | 'female') => VO2_NORMS[s].find((r) => a <= r.maxAge)!.cut;
-  const cut =
-    sex === 'male' || sex === 'female'
-      ? pick(sex)
-      : (pick('male').map((v, i) => Math.round(((v + pick('female')[i]!) / 2) * 10) / 10) as [number, number, number, number]);
-  return LEVELS.map((key, i) => ({ key, min: i === 0 ? null : cut[i - 1]!, max: i === 4 ? null : cut[i]! }));
-}
-
-export function vo2Level(value: number, levels: { key: ProgressVo2Level; min: number | null }[]): ProgressVo2Level {
-  let out = levels[0]!.key;
-  for (const l of levels) if (l.min === null || value >= l.min) out = l.key;
-  return out;
 }
 
 // ---------------------------------------------------------------------------
