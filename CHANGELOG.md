@@ -3,6 +3,16 @@
 All notable changes to Cadence. Versions follow [semantic versioning](https://semver.org); every `v*` tag builds a
 release (see `.github/workflows/release.yml`), whose notes are taken from the matching section below.
 
+## [Unreleased]
+
+### Added
+
+- **VO2max reference values**: under the VO2max chart (Progress → Fitness & Freshness) a scale shows where your latest
+  VO2max sits among the five fitness levels for your age and sex, and a small table shows where each level starts in
+  every age band, with your band highlighted. The norms are the ones the fitness level already came from (ACSM's
+  Guidelines, Cooper Institute treadmill norms), named under the table. Switch between the norms for men, women and
+  adults (the mean of both); without a birth date the table stays unmarked and a hint links to the settings.
+
 ## [1.2.0] – 2026-12-02
 
 Cadence 1.2: click a trophy to see everything that counts for it, and ski days without the lift rides — they no longer
