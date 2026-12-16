@@ -45,6 +45,7 @@ import { bucketLabel, chartLegend, dayMs, timeAxisLabel } from '../chart';
 import { signedRounded } from '../format';
 import { ChartSkeleton } from './common';
 import { FormZoneBadge, type BadgeTone } from './FormZoneBadge';
+import { Vo2Norms } from './Vo2Norms';
 
 const RAMP_STYLE: Record<ProgressRampStatus, { tone: BadgeTone; icon: LucideIcon }> = {
   normal: { tone: 'neutral', icon: CheckCircle2 },
@@ -418,7 +419,7 @@ export function RampCard({ data, loading, table }: { data: ProgressFitnessRespon
 }
 
 // ---------------------------------------------------------------------------
-// VO2max with fitness levels
+// VO2max with fitness levels and reference values
 // ---------------------------------------------------------------------------
 
 export function Vo2Card({ data, loading, error }: { data: ProgressPhysiology | undefined; loading: boolean; error: unknown }) {
@@ -488,11 +489,8 @@ export function Vo2Card({ data, loading, error }: { data: ProgressPhysiology | u
         : undefined,
     [v, fmt, t, names],
   );
-  const footer = v
-    ? v.levels && v.age !== null
-      ? t('progress.fitness.levelNote', { sex: t(`progress.fitness.sexes.${v.sex ?? 'other'}`), age: v.age })
-      : t('progress.fitness.noAge')
-    : undefined;
+  // reference values (scale, table, source) under the chart and its table view alike
+  const footer = v ? <Vo2Norms v={v} /> : undefined;
   return (
     <ChartCard
       title={t('progress.fitness.charts.vo2max')}

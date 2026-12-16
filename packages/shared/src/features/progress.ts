@@ -410,6 +410,80 @@ export interface ProgressFitnessResponse {
 export type ProgressVo2Level = 'poor' | 'fair' | 'good' | 'excellent' | 'superior';
 export const PROGRESS_VO2_LEVELS: ProgressVo2Level[] = ['poor', 'fair', 'good', 'excellent', 'superior'];
 
+/** A fitness level's VO2max range (ml/kg/min): from `min` (inclusive) to `max` (exclusive); null = open ended. */
+export interface ProgressVo2Band {
+  key: ProgressVo2Level;
+  min: number | null;
+  max: number | null;
+}
+
+/** One age band of the VO2max norms: where fair, good, excellent and superior start (ml/kg/min). */
+export interface ProgressVo2Norm {
+  minAge: number;
+  /** Null for the oldest band (70+). */
+  maxAge: number | null;
+  cut: readonly [number, number, number, number];
+}
+
+/**
+ * VO2max (ml/kg/min) at the 20th, 40th, 60th and 80th percentile by age band (ACSM's Guidelines for Exercise Testing
+ * and Prescription, Cooper Institute treadmill norms, rounded). Below the 20th = poor, then fair, good, excellent,
+ * from the 80th = superior.
+ */
+export const PROGRESS_VO2_NORMS: Record<'male' | 'female', readonly ProgressVo2Norm[]> = {
+  male: [
+    { minAge: 20, maxAge: 29, cut: [38.1, 42.2, 45.7, 51.1] },
+    { minAge: 30, maxAge: 39, cut: [36.7, 41.0, 44.4, 48.9] },
+    { minAge: 40, maxAge: 49, cut: [34.6, 38.4, 42.4, 46.8] },
+    { minAge: 50, maxAge: 59, cut: [31.1, 35.2, 38.3, 43.3] },
+    { minAge: 60, maxAge: 69, cut: [27.4, 31.4, 35.0, 39.5] },
+    { minAge: 70, maxAge: null, cut: [24.9, 28.1, 31.4, 36.0] },
+  ],
+  female: [
+    { minAge: 20, maxAge: 29, cut: [32.3, 36.1, 39.5, 44.0] },
+    { minAge: 30, maxAge: 39, cut: [30.5, 34.0, 37.0, 41.0] },
+    { minAge: 40, maxAge: 49, cut: [28.3, 32.0, 35.1, 39.0] },
+    { minAge: 50, maxAge: 59, cut: [25.5, 28.7, 31.4, 35.2] },
+    { minAge: 60, maxAge: 69, cut: [23.7, 26.6, 29.1, 32.3] },
+    { minAge: 70, maxAge: null, cut: [21.7, 24.6, 27.3, 30.2] },
+  ],
+};
+
+/** The norms for a sex; 'other' or unknown: the mean of the tables for men and women (rounded to 0.1). */
+export function vo2NormTable(sex: string | null): readonly ProgressVo2Norm[] {
+  if (sex === 'male' || sex === 'female') return PROGRESS_VO2_NORMS[sex];
+  return PROGRESS_VO2_NORMS.male.map((m, k) => {
+    const f = PROGRESS_VO2_NORMS.female[k]!.cut;
+    return { ...m, cut: m.cut.map((v, i) => Math.round(((v + f[i]!) / 2) * 10) / 10) as [number, number, number, number] };
+  });
+}
+
+/** The age band of an age (under 20 counts as 20–29); null for an unknown age. */
+export function vo2NormFor(age: number | null, sex: string | null): ProgressVo2Norm | null {
+  if (age === null || !Number.isFinite(age)) return null;
+  const table = vo2NormTable(sex);
+  return table.find((r) => r.maxAge === null || age <= r.maxAge) ?? table.at(-1)!;
+}
+
+/** The five level ranges of an age band. */
+export function vo2Bands(norm: ProgressVo2Norm): ProgressVo2Band[] {
+  const c = norm.cut;
+  return PROGRESS_VO2_LEVELS.map((key, i) => ({ key, min: i === 0 ? null : c[i - 1]!, max: i === 4 ? null : c[i]! }));
+}
+
+/** Level ranges for an age and sex ('other' / unknown sex: mean of both tables). Null for an unknown age. */
+export function vo2Levels(age: number | null, sex: string | null): ProgressVo2Band[] | null {
+  const norm = vo2NormFor(age, sex);
+  return norm ? vo2Bands(norm) : null;
+}
+
+/** The level a value falls in: each range starts at its `min` (a value on a boundary belongs to the higher level). */
+export function vo2Level(value: number, levels: readonly { key: ProgressVo2Level; min: number | null }[]): ProgressVo2Level {
+  let out = levels[0]!.key;
+  for (const l of levels) if (l.min === null || value >= l.min) out = l.key;
+  return out;
+}
+
 export interface ProgressDayValue {
   day: string;
   value: number;
@@ -430,8 +504,8 @@ export interface ProgressPhysiology {
     median: (number | null)[];
     latest: ProgressDayValue | null;
     level: ProgressVo2Level | null;
-    /** Level bands for the athlete's age and sex (ACSM / Cooper Institute norms); null without an age. */
-    levels: { key: ProgressVo2Level; min: number | null; max: number | null }[] | null;
+    /** Level bands for the athlete's age and sex (ACSM / Cooper Institute norms, `vo2Levels`); null without an age. */
+    levels: ProgressVo2Band[] | null;
     age: number | null;
     sex: 'male' | 'female' | 'other' | null;
   };

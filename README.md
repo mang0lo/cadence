@@ -41,8 +41,9 @@
 - **Progress over time**: weekly / monthly / yearly volume, year over year, period comparison, per-activity trends
   (pace, heart rate, efficiency, cadence, power, running dynamics) with trend lines, pace at a given heart rate and
   intensity distribution; records per distance with progression, top 10 and a race predictor; fitness, fatigue &
-  form with ramp-rate warnings, VO2max with fitness level, resting HR and HRV; a **power curve** (1 s – 5 h) with FTP
-  estimate, critical power and FTP history.
+  form with ramp-rate warnings, VO2max with fitness level and **reference values** for your age and sex (ACSM /
+  Cooper Institute), resting HR and HRV; a **power curve** (1 s – 5 h) with FTP estimate, critical power and FTP
+  history.
 - **Consistency**: calendar heatmap with day details, daily / weekly / activity-ring streaks, a consistency score,
   active days per month, a weekday × hour punchcard and ring history; daily, weekly, monthly and yearly goals per
   sport (distance, time, calories, elevation, activities …) that fill in from your activities or are checked off by

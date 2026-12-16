@@ -516,7 +516,7 @@ then upload files to it instead of passing paths.
 
 `npm test` runs Vitest in every workspace that has a `test` script, all in a Node environment:
 
-- `packages/shared/test` — units, sports, health catalogue, lift detection.
+- `packages/shared/test` — units, sports, health catalogue, lift detection, VO2max norms.
 - `apps/server/test` (plus `src/**/*.test.ts`; forks pool, 60 s timeout) — API, importer, derive and feature tests.
   API tests (e.g. `test/api.test.ts`) generate data with `generateSample({ out, size: 'small', seed, endDate })` from
   `scripts/sample/generate`, then `loadConfig({ CADENCE_DATA_DIR: tmp, CADENCE_MODE: 'dev', LOG_LEVEL: 'silent' })`,
